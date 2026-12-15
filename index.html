@@ -2667,11 +2667,25 @@
       applyUrlConfigIfPresent();
 
       if (currentSession.loggedIn) {
+        hydrateFromLocalFirst(currentSession.schoolCode);
         initializeSchoolWorkspace(currentSession.schoolCode, currentSession.role, currentSession.userName);
       } else {
         selectLoginRole('deputy');
       }
     });
+
+    function hydrateFromLocalFirst(code) {
+      try {
+        const keys = getStorageKeys(code);
+        const localRaw = localStorage.getItem(keys.local);
+        if (!localRaw) return;
+        const localData = JSON.parse(localRaw);
+        if (localData.settings) settings = { ...settings, ...localData.settings };
+        if (Array.isArray(localData.records)) records = localData.records;
+        if (Array.isArray(localData.studentsDB)) studentsDB = localData.studentsDB;
+        if (localData.excelLinkInfo) excelLinkInfo = localData.excelLinkInfo;
+      } catch (e) {}
+    }
 
     function applyUrlConfigIfPresent() {
       try {
@@ -2728,8 +2742,11 @@
     }
 
     /* =========================================================
-       LOGIN & CLOUD SYNC ENGINE (FAST MOBILE-SAFE)
+       LOGIN & REAL-TIME CLOUD SYNC ENGINE (AUTO-UPDATE)
        ========================================================= */
+    let liveSyncInterval = null;
+    let lastKnownCloudTimestamp = 0;
+
     function selectLoginRole(role) {
       selectedLoginRole = role;
       document.getElementById('choice-deputy').classList.toggle('active', role === 'deputy');
@@ -2742,7 +2759,7 @@
       return {
         local: `school_perm_state_${safeCode}`,
         ntfyPost: `https://ntfy.sh/${topic}`,
-        ntfyGet: `https://ntfy.sh/${topic}/json?poll=1&since=24h`
+        ntfyGet: `https://ntfy.sh/${topic}/json?poll=1&since=all`
       };
     }
 
@@ -2754,7 +2771,7 @@
         .trim();
     }
 
-    function fetchWithTimeout(url, options = {}, timeoutMs = 2600) {
+    function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => reject(new Error('timeout')), timeoutMs);
         fetch(url, options)
@@ -2766,6 +2783,207 @@
             clearTimeout(timer);
             reject(err);
           });
+      });
+    }
+
+    function mergeRecordsSafely(localList, cloudList) {
+      const map = new Map();
+      (localList || []).forEach(r => {
+        if (r && r.id) map.set(r.id, r);
+      });
+      (cloudList || []).forEach(cr => {
+        if (!cr || !cr.id) return;
+        const existing = map.get(cr.id);
+        if (!existing) {
+          map.set(cr.id, cr);
+        } else {
+          // Keep whichever has the more advanced status (approved/rejected overrides pending) and preserve local signatures
+          const statusRank = { pending: 1, approved: 2, rejected: 2 };
+          const crRank = statusRank[cr.status] || 1;
+          const exRank = statusRank[existing.status] || 1;
+          const chosen = crRank >= exRank ? cr : existing;
+          map.set(cr.id, {
+            ...existing,
+            ...chosen,
+            deputySig: existing.deputySig || chosen.deputySig || '',
+            adminSig: existing.adminSig || chosen.adminSig || '',
+            guardianSig: existing.guardianSig || chosen.guardianSig || ''
+          });
+        }
+      });
+      return Array.from(map.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    }
+
+    async function fetchSchoolStateFromCloud(code, silent = false) {
+      const keys = getStorageKeys(code);
+      let localData = null;
+      try {
+        const localRaw = localStorage.getItem(keys.local);
+        if (localRaw) localData = JSON.parse(localRaw);
+      } catch (e) {}
+
+      try {
+        const res = await fetchWithTimeout(`${keys.ntfyGet}&t=${Date.now()}`, {
+          method: 'GET',
+          cache: 'no-store'
+        }, silent ? 4000 : 3200);
+
+        if (res && res.ok) {
+          const rawLines = await res.text();
+          const lines = rawLines.trim().split('\n').filter(Boolean);
+          let latestCloud = null;
+
+          for (let i = lines.length - 1; i >= 0; i--) {
+            try {
+              const envelope = JSON.parse(lines[i]);
+              if (envelope && envelope.message && envelope.message.startsWith('{')) {
+                const parsed = JSON.parse(envelope.message);
+                if (parsed && typeof parsed === 'object' && parsed.settings) {
+                  latestCloud = parsed;
+                  break;
+                }
+              }
+            } catch (parseErr) {}
+          }
+
+          if (latestCloud) {
+            const mergedRecords = mergeRecordsSafely(
+              localData ? localData.records : records,
+              latestCloud.records || []
+            );
+            const mergedStudents = (latestCloud.studentsDB && latestCloud.studentsDB.length > 0)
+              ? latestCloud.studentsDB
+              : (localData && localData.studentsDB ? localData.studentsDB : studentsDB);
+            const mergedSettings = {
+              ...settings,
+              ...(localData ? localData.settings : {}),
+              ...(latestCloud.settings || {})
+            };
+            const mergedExcelInfo = latestCloud.excelLinkInfo || (localData ? localData.excelLinkInfo : excelLinkInfo);
+
+            const combined = {
+              records: mergedRecords,
+              studentsDB: mergedStudents,
+              excelLinkInfo: mergedExcelInfo,
+              settings: mergedSettings,
+              updatedAt: Math.max(latestCloud.updatedAt || 0, localData?.updatedAt || 0)
+            };
+
+            localStorage.setItem(keys.local, JSON.stringify(combined));
+            return { data: combined, source: 'cloud', cloudUpdatedAt: latestCloud.updatedAt || 0 };
+          }
+        }
+      } catch (e) {}
+
+      if (localData) {
+        return { data: localData, source: 'local', cloudUpdatedAt: localData.updatedAt || 0 };
+      }
+      return { data: null, source: 'none', cloudUpdatedAt: 0 };
+    }
+
+    async function saveAllSchoolState() {
+      const code = currentSession.schoolCode || 'NAJRAN-101';
+      const keys = getStorageKeys(code);
+      const pill = document.getElementById('sync-status-pill');
+      const nowTs = Date.now();
+
+      const fullPayload = {
+        records,
+        studentsDB,
+        excelLinkInfo,
+        settings,
+        updatedAt: nowTs
+      };
+
+      try {
+        localStorage.setItem(keys.local, JSON.stringify(fullPayload));
+      } catch (e) {}
+
+      const lightRecords = records.slice(0, 60).map(r => ({
+        ...r,
+        deputySig: '',
+        adminSig: '',
+        guardianSig: ''
+      }));
+
+      const cloudPayload = {
+        records: lightRecords,
+        studentsDB: studentsDB.slice(0, 200),
+        excelLinkInfo,
+        settings,
+        updatedAt: nowTs
+      };
+
+      try {
+        const res = await fetchWithTimeout(keys.ntfyPost, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+          body: JSON.stringify(cloudPayload)
+        }, 4500);
+
+        if (res && res.ok) {
+          lastKnownCloudTimestamp = nowTs;
+          if (pill) {
+            pill.style.borderColor = 'rgba(52, 211, 153, 0.85)';
+            pill.innerHTML = `<i class="fa-solid fa-cloud-check"></i> <span>${code} (متزامن)</span>`;
+          }
+        }
+      } catch (e) {
+        if (pill) {
+          pill.style.borderColor = 'rgba(251, 191, 36, 0.8)';
+        }
+      }
+      refreshAllViews();
+    }
+
+    function startLiveAutoSync() {
+      if (liveSyncInterval) clearInterval(liveSyncInterval);
+
+      const syncNow = async () => {
+        if (!currentSession.loggedIn) return;
+        const code = currentSession.schoolCode;
+        const prevPendingCount = records.filter(r => r.status === 'pending').length;
+        const prevTotalCount = records.length;
+
+        const res = await fetchSchoolStateFromCloud(code, true);
+        if (res && res.data) {
+          const newRecords = res.data.records || [];
+          const newPendingCount = newRecords.filter(r => r.status === 'pending').length;
+
+          const hasChanged =
+            newRecords.length !== prevTotalCount ||
+            newPendingCount !== prevPendingCount ||
+            JSON.stringify(newRecords.map(x => x.id + x.status)) !== JSON.stringify(records.map(x => x.id + x.status));
+
+          if (hasChanged) {
+            records = newRecords;
+            if (res.data.studentsDB && res.data.studentsDB.length > 0) {
+              studentsDB = res.data.studentsDB;
+            }
+            if (res.data.settings) {
+              settings = { ...settings, ...res.data.settings };
+            }
+            if (res.data.excelLinkInfo) {
+              excelLinkInfo = res.data.excelLinkInfo;
+            }
+            applySettingsUI();
+            populateGrades();
+            refreshAllViews();
+
+            if (newPendingCount > prevPendingCount) {
+              playNotificationSound();
+              showToast('وصل طلب استئذان جديد من الجوال الآن!');
+            }
+          }
+        }
+      };
+
+      // Poll every 4 seconds automatically
+      liveSyncInterval = setInterval(syncNow, 4000);
+      // Also sync immediately when window gains focus or visibility
+      window.addEventListener('focus', syncNow);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) syncNow();
       });
     }
 
@@ -2939,10 +3157,16 @@
       populateGrades();
       switchTab(isDeputy ? 'deputy' : 'admin');
       refreshAllViews();
+
+      // Push initial state if local has records not yet in cloud, and start 4s auto-sync
+      saveAllSchoolState();
+      startLiveAutoSync();
+
       showToast(`مرحباً بك (${userName}) في نظام ${settings.schoolName}`);
     }
 
     function logoutUser() {
+      if (liveSyncInterval) clearInterval(liveSyncInterval);
       sessionStorage.removeItem('school_perm_session');
       currentSession.loggedIn = false;
       document.getElementById('login-pin').value = '';
@@ -3287,6 +3511,7 @@
       const now = new Date();
       const newReq = {
         id: 'PRM-' + Math.floor(1000 + Math.random() * 9000),
+        createdAt: Date.now(),
         date: now.toISOString().split('T')[0],
         requestTime: now.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' }),
         exitTime: '-',
