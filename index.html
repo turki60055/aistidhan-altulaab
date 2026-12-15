@@ -2426,9 +2426,12 @@
             <input type="text" id="setting-admin-pin" />
           </div>
         </div>
-        <div style="margin-top:0.5rem;">
+        <div style="margin-top:0.5rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
           <button type="button" id="btn-send-pins-email" class="btn btn-outline btn-sm" onclick="sendPinsToEmailClient()">
-            <i class="fa-solid fa-paper-plane"></i> إرسال الرموز السرية مباشرة إلى صندوق الوارد في بريدي
+            <i class="fa-solid fa-paper-plane"></i> إرسال الرموز السرية إلى بريدي
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="copyMobileQuickLink()">
+            <i class="fa-solid fa-mobile-screen-button"></i> نسخ رابط الدخول السريع للجوال
           </button>
         </div>
       </div>
@@ -2485,8 +2488,7 @@
 
   <script>
     const MINISTRY_LOGO = "https://imgg.io/images/2026/10/08/3a569384448cf40c2b220b57f6fb5653.png";
-    // Dual Mobile-Compatible Free Cloud Sync Endpoints (CORS-enabled on Safari & Mobile Chrome)
-    const CLOUD_TOPIC_PREFIX = "najran_smart_perm_v3_";
+    const CLOUD_TOPIC_PREFIX = "najran_smart_perm_v4_";
 
     let currentSession = JSON.parse(sessionStorage.getItem('school_perm_session')) || {
       loggedIn: false,
@@ -2661,6 +2663,9 @@
       updateClock();
       setInterval(updateClock, 1000);
 
+      // Apply URL quick-sync parameters if opened via mobile quick link
+      applyUrlConfigIfPresent();
+
       if (currentSession.loggedIn) {
         initializeSchoolWorkspace(currentSession.schoolCode, currentSession.role, currentSession.userName);
       } else {
@@ -2668,8 +2673,62 @@
       }
     });
 
+    function applyUrlConfigIfPresent() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const cfgParam = params.get('cfg');
+        if (!cfgParam) return;
+        const decoded = JSON.parse(decodeURIComponent(escape(atob(cfgParam))));
+        if (decoded && decoded.code) {
+          const code = String(decoded.code).toUpperCase();
+          document.getElementById('login-school-code').value = code;
+          const keys = getStorageKeys(code);
+          const existingRaw = localStorage.getItem(keys.local);
+          const existing = existingRaw ? JSON.parse(existingRaw) : {};
+          const mergedSettings = {
+            ...settings,
+            ...(existing.settings || {}),
+            ...(decoded.settings || {})
+          };
+          localStorage.setItem(keys.local, JSON.stringify({
+            ...existing,
+            settings: mergedSettings,
+            updatedAt: Date.now()
+          }));
+        }
+      } catch (e) {}
+    }
+
+    function copyMobileQuickLink() {
+      const code = document.getElementById('setting-school-code').value.trim().toUpperCase() || currentSession.schoolCode;
+      const miniCfg = {
+        code,
+        settings: {
+          regionName: document.getElementById('setting-region-name').value.trim() || settings.regionName,
+          schoolName: document.getElementById('setting-school-name').value.trim() || settings.schoolName,
+          principalName: document.getElementById('setting-principal-name').value.trim() || settings.principalName,
+          deputyName: document.getElementById('setting-deputy-name').value.trim() || settings.deputyName,
+          adminName: document.getElementById('setting-admin-name').value.trim() || settings.adminName,
+          deputyPin: document.getElementById('setting-deputy-pin').value.trim() || settings.deputyPin,
+          adminPin: document.getElementById('setting-admin-pin').value.trim() || settings.adminPin
+        }
+      };
+      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(miniCfg))));
+      const baseUrl = window.location.href.split('?')[0];
+      const fullLink = `${baseUrl}?cfg=${encodeURIComponent(encoded)}`;
+
+      const tempInput = document.createElement('textarea');
+      tempInput.value = fullLink;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+
+      showToast('تم نسخ رابط الدخول السريع للجوال! أرسله عبر الواتساب وسيفتح على الجوال فوراً ببيانات مدرستك.');
+    }
+
     /* =========================================================
-       LOGIN & CLOUD SYNC ENGINE
+       LOGIN & CLOUD SYNC ENGINE (FAST MOBILE-SAFE)
        ========================================================= */
     function selectLoginRole(role) {
       selectedLoginRole = role;
@@ -2682,9 +2741,8 @@
       const topic = `${CLOUD_TOPIC_PREFIX}${safeCode.toLowerCase()}`;
       return {
         local: `school_perm_state_${safeCode}`,
-        // ntfy.sh free JSON topic cache (supports full CORS on iOS Safari & Android Chrome)
         ntfyPost: `https://ntfy.sh/${topic}`,
-        ntfyGet: `https://ntfy.sh/${topic}/json?poll=1&since=all`
+        ntfyGet: `https://ntfy.sh/${topic}/json?poll=1&since=24h`
       };
     }
 
@@ -2696,29 +2754,36 @@
         .trim();
     }
 
-    async function fetchWithTimeout(url, options = {}, timeoutMs = 6000) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-      try {
-        const res = await fetch(url, { ...options, signal: controller.signal });
-        clearTimeout(timer);
-        return res;
-      } catch (err) {
-        clearTimeout(timer);
-        throw err;
-      }
+    function fetchWithTimeout(url, options = {}, timeoutMs = 2600) {
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('timeout')), timeoutMs);
+        fetch(url, options)
+          .then(res => {
+            clearTimeout(timer);
+            resolve(res);
+          })
+          .catch(err => {
+            clearTimeout(timer);
+            reject(err);
+          });
+      });
     }
 
     async function fetchSchoolStateFromCloud(code) {
       const keys = getStorageKeys(code);
-      // 1. Mobile-Friendly Cloud Fetch (ntfy.sh NDJSON stream - retrieves latest saved snapshot)
+      let localData = null;
+      try {
+        const localRaw = localStorage.getItem(keys.local);
+        if (localRaw) localData = JSON.parse(localRaw);
+      } catch (e) {}
+
+      // Fast 2.5s cloud check so mobile never hangs
       try {
         const res = await fetchWithTimeout(`${keys.ntfyGet}&t=${Date.now()}`, {
           method: 'GET',
-          mode: 'cors',
           cache: 'no-store'
-        }, 6500);
-        if (res.ok) {
+        }, 2500);
+        if (res && res.ok) {
           const rawLines = await res.text();
           const lines = rawLines.trim().split('\n').filter(Boolean);
           for (let i = lines.length - 1; i >= 0; i--) {
@@ -2736,12 +2801,8 @@
         }
       } catch (e) {}
 
-      // 2. Fallback to LocalStorage
-      const localRaw = localStorage.getItem(keys.local);
-      if (localRaw) {
-        try {
-          return { data: JSON.parse(localRaw), source: 'local' };
-        } catch (e) {}
+      if (localData) {
+        return { data: localData, source: 'local' };
       }
       return { data: null, source: 'none' };
     }
@@ -2751,8 +2812,7 @@
       const keys = getStorageKeys(code);
       const pill = document.getElementById('sync-status-pill');
 
-      // Keep payload compact (< 3.8KB for instant mobile sync)
-      const lightRecords = records.slice(0, 40).map(r => ({
+      const lightRecords = records.slice(0, 35).map(r => ({
         ...r,
         deputySig: '',
         adminSig: '',
@@ -2769,7 +2829,7 @@
 
       const cloudPayload = {
         records: lightRecords,
-        studentsDB: studentsDB.slice(0, 150),
+        studentsDB: studentsDB.slice(0, 120),
         excelLinkInfo,
         settings,
         updatedAt: Date.now()
@@ -2782,17 +2842,14 @@
       try {
         const res = await fetchWithTimeout(keys.ntfyPost, {
           method: 'POST',
-          mode: 'cors',
           body: JSON.stringify(cloudPayload)
-        }, 7000);
-        if (res.ok && pill) {
+        }, 3500);
+        if (res && res.ok && pill) {
           pill.style.borderColor = 'rgba(52, 211, 153, 0.7)';
-          pill.title = 'تمت المزامنة السحابية بنجاح';
         }
       } catch (e) {
         if (pill) {
           pill.style.borderColor = 'rgba(251, 191, 36, 0.7)';
-          pill.title = 'محفوظ محلياً (تعذر الاتصال بالسحابة)';
         }
       }
       refreshAllViews();
@@ -2804,7 +2861,7 @@
       const origBtnHtml = btn ? btn.innerHTML : '';
       if (btn) {
         btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري جلب بيانات المدرسة من السحابة...';
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري الدخول...';
       }
 
       try {
@@ -2812,7 +2869,6 @@
         const userNameInput = document.getElementById('login-user-name').value.trim();
         const pinInput = normalizeDigits(document.getElementById('login-pin').value);
 
-        // Reset settings to defaults before loading target school
         let targetSettings = {
           regionName: 'الإدارة العامة للتعليم بمنطقة نجران',
           schoolName: 'مدرسة المغيرة بن شعبة المتوسطة والثانوية',
@@ -2842,16 +2898,14 @@
         );
 
         if (pinInput !== expectedPin) {
-          if (result.source === 'none') {
-            showToast(`لم يتم العثور على بيانات سحابية لرمز المدرسة (${code})، تأكد من حفظ الإعدادات من جهاز الوكيل أولاً أو استخدم الرمز الافتراضي!`);
-          } else {
-            showToast('رمز الدخول السري (PIN) غير صحيح لهذه الصلاحية!');
-          }
+          showToast('رمز الدخول السري (PIN) غير صحيح! تأكد من الرمز أو افتح رابط الدخول السريع من جهاز الوكيل.');
           return;
         }
 
         const resolvedName = userNameInput || (selectedLoginRole === 'deputy' ? settings.deputyName : settings.adminName);
         initializeSchoolWorkspace(code, selectedLoginRole, resolvedName);
+      } catch (err) {
+        showToast('حدث خطأ أثناء الدخول، يرجى المحاولة مرة أخرى.');
       } finally {
         if (btn) {
           btn.disabled = false;
@@ -2868,17 +2922,6 @@
         userName
       };
       sessionStorage.setItem('school_perm_session', JSON.stringify(currentSession));
-
-      const result = await fetchSchoolStateFromCloud(code);
-      const cloudState = result.data;
-      if (cloudState) {
-        if (cloudState.settings) settings = { ...settings, ...cloudState.settings };
-        if (Array.isArray(cloudState.records)) records = cloudState.records;
-        if (cloudState.excelLinkInfo) excelLinkInfo = cloudState.excelLinkInfo;
-        if (Array.isArray(cloudState.studentsDB) && cloudState.studentsDB.length > 0) {
-          studentsDB = cloudState.studentsDB;
-        }
-      }
 
       if (studentsDB.length === 0 && !excelLinkInfo.isLinked) {
         studentsDB = [...DEFAULT_STUDENTS];
