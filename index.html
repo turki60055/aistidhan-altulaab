@@ -1899,60 +1899,61 @@
 
       // Real-Time Stream (ntfy.sh - reliable cross-device CORS-enabled JSON stream)
       try {
-        const res = await fetchWithTimeout(`${keys.getUrl}&t=${Date.now()}`, {
-          method: 'GET',
-          cache: 'no-store'
-        }, 4500);
+        const [evRes, mtRes] = await Promise.all([
+          fetchWithTimeout(`${keys.eventsGet}&t=${Date.now()}`, { method: 'GET', cache: 'no-store' }, 5000).catch(() => null),
+          fetchWithTimeout(`${keys.metaGet}&t=${Date.now()}`, { method: 'GET', cache: 'no-store' }, 5000).catch(() => null)
+        ]);
 
-        if (res && res.ok) {
-          const msgs = parseRawPackets(await res.text());
-          let streamRecords = [];
-          let sigMap = new Map();
-          let streamStudents = [];
-          let latestSettings = null;
-          let latestExcelInfo = null;
-          let clearedAt = 0;
+        const evMsgs = (evRes && evRes.ok) ? parseRawPackets(await evRes.text()) : [];
+        const mtMsgs = (mtRes && mtRes.ok) ? parseRawPackets(await mtRes.text()) : [];
+        const msgs = [...mtMsgs, ...evMsgs];
 
-          msgs.forEach(m => {
-            if (!m) return;
-            if (m.clearedAt && m.clearedAt > clearedAt) {
-              clearedAt = m.clearedAt;
-              streamRecords = [];
-            }
-            if (m.rec && m.rec.id) {
-              streamRecords = mergeRecordsSafely(streamRecords, [m.rec]);
-            }
-            if (m.sigFor && m.sigData) {
-              sigMap.set(m.sigFor, m.sigData);
-            }
-            if (Array.isArray(m.recs) && m.recs.length > 0) {
-              streamRecords = mergeRecordsSafely(streamRecords, m.recs);
-            }
-            if (Array.isArray(m.studs) && m.studs.length > 0) {
-              const stMap = new Map(streamStudents.map(s => [(s.academicId || s.studentName), s]));
-              m.studs.forEach(s => stMap.set((s.academicId || s.studentName), s));
-              streamStudents = Array.from(stMap.values());
-            }
-            if (m.set) latestSettings = m.set;
-            if (m.exInfo !== undefined) latestExcelInfo = m.exInfo;
-          });
+        let streamRecords = [];
+        let sigMap = new Map();
+        let streamStudents = [];
+        let latestSettings = null;
+        let latestExcelInfo = null;
+        let clearedAt = 0;
 
-          streamRecords.forEach(r => {
-            if (sigMap.has(r.id)) {
-              r.guardianSig = sigMap.get(r.id);
-            }
-          });
-
-          if (msgs.length > 0) {
-            gotCloud = true;
-            if (clearedAt > 0) {
-              mergedRecords = mergedRecords.filter(r => (r.createdAt || 0) > clearedAt);
-            }
-            mergedRecords = mergeRecordsSafely(mergedRecords, streamRecords);
-            if (streamStudents.length > 0) mergedStudents = streamStudents;
-            if (latestSettings) mergedSettings = { ...mergedSettings, ...latestSettings };
-            if (latestExcelInfo !== null) mergedExcel = latestExcelInfo;
+        msgs.forEach(m => {
+          if (!m) return;
+          if (m.clearedAt && m.clearedAt > clearedAt) {
+            clearedAt = m.clearedAt;
+            streamRecords = [];
           }
+          if (m.rec && m.rec.id) {
+            streamRecords = mergeRecordsSafely(streamRecords, [m.rec]);
+          }
+          if (m.sigFor && m.sigData) {
+            sigMap.set(m.sigFor, m.sigData);
+          }
+          if (Array.isArray(m.recs) && m.recs.length > 0) {
+            streamRecords = mergeRecordsSafely(streamRecords, m.recs);
+          }
+          if (Array.isArray(m.studs) && m.studs.length > 0) {
+            const stMap = new Map(streamStudents.map(s => [(s.academicId || s.studentName), s]));
+            m.studs.forEach(s => stMap.set((s.academicId || s.studentName), s));
+            streamStudents = Array.from(stMap.values());
+          }
+          if (m.set) latestSettings = m.set;
+          if (m.exInfo !== undefined) latestExcelInfo = m.exInfo;
+        });
+
+        streamRecords.forEach(r => {
+          if (sigMap.has(r.id)) {
+            r.guardianSig = sigMap.get(r.id);
+          }
+        });
+
+        if (msgs.length > 0) {
+          gotCloud = true;
+          if (clearedAt > 0) {
+            mergedRecords = mergedRecords.filter(r => (r.createdAt || 0) > clearedAt);
+          }
+          mergedRecords = mergeRecordsSafely(mergedRecords, streamRecords);
+          if (streamStudents.length > 0) mergedStudents = streamStudents;
+          if (latestSettings) mergedSettings = { ...mergedSettings, ...latestSettings };
+          if (latestExcelInfo !== null) mergedExcel = latestExcelInfo;
         }
       } catch (e) {}
 
@@ -1991,99 +1992,6 @@
 
     function compressSignatureForCloud(sigDataUrl) {
       return sigDataUrl || '';
-    }
-
-    async function saveAllSchoolState(changedRecord = null, extraMeta = {}) {
-      lastLocalMutationAt = Date.now();
-      if (isSyncingNow && !changedRecord) return;
-      isSyncingNow = true;
-
-      const code = currentSession.schoolCode || settings.schoolCode || 'NAJRAN-101';
-      const keys = getStorageKeys(code);
-      const pill = document.getElementById('sync-status-pill');
-      const nowTs = Date.now();
-
-      try {
-        localStorage.setItem(keys.local, JSON.stringify({
-          records,
-          studentsDB,
-          excelLinkInfo,
-          settings,
-          updatedAt: nowTs
-        }));
-      } catch (e) {}
-
-      refreshAllViews();
-      if (pill) {
-        pill.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>جاري المزامنة...</span>`;
-      }
-
-      let anyOk = false;
-      try {
-        if (changedRecord) {
-          // 1. Send tiny lightweight status packet first (< 400 bytes) so it arrives instantly
-          const { guardianSig, ...coreRec } = changedRecord;
-          const ok = await postCloudChunk(keys.postUrl, {
-            rec: coreRec,
-            ts: nowTs
-          });
-          if (ok) anyOk = true;
-
-          // 2. Send signature separately so size limits never block the approval status
-          if (guardianSig) {
-            await postCloudChunk(keys.postUrl, {
-              sigFor: changedRecord.id,
-              sigData: compressSignatureForCloud(guardianSig),
-              ts: nowTs
-            });
-          }
-        } else {
-          const metaOk = await postCloudChunk(keys.postUrl, {
-            set: settings,
-            exInfo: excelLinkInfo,
-            ...(extraMeta.clearedAt ? { clearedAt: extraMeta.clearedAt } : {}),
-            ts: nowTs
-          });
-          if (metaOk) anyOk = true;
-
-          for (let i = 0; i < records.length; i++) {
-            const { guardianSig, ...coreRec } = records[i];
-            const ok = await postCloudChunk(keys.postUrl, { rec: coreRec, ts: nowTs });
-            if (ok) anyOk = true;
-            if (guardianSig) {
-              await postCloudChunk(keys.postUrl, {
-                sigFor: records[i].id,
-                sigData: compressSignatureForCloud(guardianSig),
-                ts: nowTs
-              });
-            }
-          }
-
-          if (studentsDB.length > 0 && studentsDB.length <= 400) {
-            for (let i = 0; i < studentsDB.length; i += 12) {
-              const sBatch = studentsDB.slice(i, i + 12);
-              await postCloudChunk(keys.postUrl, { studs: sBatch, ts: nowTs });
-            }
-          }
-        }
-
-        if (pill) {
-          if (anyOk) {
-            pill.style.borderColor = 'rgba(52, 211, 153, 0.95)';
-            pill.innerHTML = `<i class="fa-solid fa-cloud-check"></i> <span>${code} (متزامن)</span>`;
-          } else {
-            pill.style.borderColor = 'rgba(251, 191, 36, 0.9)';
-            pill.innerHTML = `<i class="fa-solid fa-rotate"></i> <span>${code} (محلي)</span>`;
-          }
-        }
-      } catch (e) {
-        if (pill) {
-          pill.style.borderColor = 'rgba(251, 191, 36, 0.9)';
-          pill.innerHTML = `<i class="fa-solid fa-rotate"></i> <span>${code}</span>`;
-        }
-      } finally {
-        isSyncingNow = false;
-      }
     }
 
     async function saveAllSchoolState(changedRecord = null, extraMeta = {}) {
