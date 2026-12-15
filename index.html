@@ -2625,13 +2625,13 @@
       if (!state || !state.hasStrokes) return '';
       try {
         const smallCanvas = document.createElement('canvas');
-        smallCanvas.width = 160;
-        smallCanvas.height = 55;
+        smallCanvas.width = 110;
+        smallCanvas.height = 38;
         const sCtx = smallCanvas.getContext('2d');
         sCtx.drawImage(state.canvas, 0, 0, smallCanvas.width, smallCanvas.height);
-        return smallCanvas.toDataURL('image/png');
+        return smallCanvas.toDataURL('image/webp', 0.45);
       } catch (e) {
-        return state.canvas.toDataURL('image/png');
+        return '';
       }
     }
 
@@ -2769,11 +2769,11 @@
       const baseTopic = `${CLOUD_TOPIC_PREFIX}${safeCode.toLowerCase()}`;
       return {
         local: `school_perm_state_${safeCode}`,
-        // Split into 2 dedicated lightweight channels so each stays well under ntfy.sh 4KB limit!
+        // Use ?poll=1&since=24h so ntfy returns ALL cached messages from the last 24 hours reliably on iOS & Android
         recordsPost: `https://ntfy.sh/${baseTopic}_rec`,
-        recordsGet: `https://ntfy.sh/${baseTopic}_rec/json?poll=1&since=all`,
+        recordsGet: `https://ntfy.sh/${baseTopic}_rec/json?poll=1&since=24h`,
         metaPost: `https://ntfy.sh/${baseTopic}_meta`,
-        metaGet: `https://ntfy.sh/${baseTopic}_meta/json?poll=1&since=all`
+        metaGet: `https://ntfy.sh/${baseTopic}_meta/json?poll=1&since=24h`
       };
     }
 
@@ -2919,8 +2919,9 @@
 
     async function postSafeNtfyPayload(url, obj) {
       let bodyStr = JSON.stringify(obj);
-      // Guarantee payload stays strictly below ntfy.sh 4096-byte message cap!
-      if (new Blob([bodyStr]).size > MAX_NTFY_SAFE_BYTES && obj.singleRecord) {
+      // Guarantee payload stays strictly below ntfy.sh 4096-byte UTF-8 byte cap!
+      const encoder = new TextEncoder();
+      if (encoder.encode(bodyStr).length > MAX_NTFY_SAFE_BYTES && obj.singleRecord) {
         const slim = {
           singleRecord: {
             ...obj.singleRecord,
@@ -2932,20 +2933,26 @@
         };
         bodyStr = JSON.stringify(slim);
       }
-      if (new Blob([bodyStr]).size > MAX_NTFY_SAFE_BYTES && obj.studentsDB) {
-        const slimMeta = {
-          settings: obj.settings,
-          excelLinkInfo: obj.excelLinkInfo,
-          studentsDB: obj.studentsDB.slice(0, 25),
-          updatedAt: obj.updatedAt
-        };
-        bodyStr = JSON.stringify(slimMeta);
+      if (encoder.encode(bodyStr).length > MAX_NTFY_SAFE_BYTES && obj.studentsDB) {
+        let count = obj.studentsDB.length;
+        while (count > 0 && encoder.encode(bodyStr).length > MAX_NTFY_SAFE_BYTES) {
+          count = Math.floor(count / 2);
+          bodyStr = JSON.stringify({
+            settings: obj.settings,
+            excelLinkInfo: obj.excelLinkInfo,
+            studentsDB: obj.studentsDB.slice(0, count),
+            updatedAt: obj.updatedAt
+          });
+        }
       }
       return fetchWithTimeout(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        headers: {
+          'Content-Type': 'text/plain;charset=UTF-8',
+          'Cache': 'yes'
+        },
         body: bodyStr
-      }, 4500);
+      }, 5000);
     }
 
     async function saveAllSchoolState(changedRecord = null) {
@@ -2979,24 +2986,21 @@
             updatedAt: nowTs
           }));
         } else {
-          // Send compact summary of recent 12 records without heavy base64 images
-          const compactRecs = records.slice(0, 12).map(r => ({
-            ...r,
-            deputySig: '',
-            adminSig: '',
-            guardianSig: ''
-          }));
-          tasks.push(postSafeNtfyPayload(keys.recordsPost, {
-            records: compactRecs,
-            updatedAt: nowTs
-          }));
+          // Push each recent record individually so ALL of them reach the mobile device without hitting size limits!
+          const recentList = records.slice(0, 20);
+          for (const rec of recentList) {
+            tasks.push(postSafeNtfyPayload(keys.recordsPost, {
+              singleRecord: rec,
+              updatedAt: nowTs
+            }));
+          }
         }
 
-        // Send settings + compact student list on separate metadata channel
+        // Send settings + student list on separate metadata channel
         tasks.push(postSafeNtfyPayload(keys.metaPost, {
           settings,
           excelLinkInfo,
-          studentsDB: studentsDB.slice(0, 25),
+          studentsDB: studentsDB.slice(0, 30),
           updatedAt: nowTs
         }));
 
@@ -3024,7 +3028,9 @@
     async function manualForceSync() {
       if (!currentSession.loggedIn) return;
       const pill = document.getElementById('sync-status-pill');
-      if (pill) pill.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>تحديث...</span>`;
+      if (pill) pill.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>مزامنة...</span>`;
+      // First push local records so laptop uploads any unsent records, then pull from cloud
+      await saveAllSchoolState();
       const res = await fetchSchoolStateFromCloud(currentSession.schoolCode, false);
       if (res && res.data) {
         records = res.data.records || records;
@@ -3034,7 +3040,7 @@
         applySettingsUI();
         populateGrades();
         refreshAllViews();
-        showToast(res.source === 'cloud' ? 'تم جلب أحدث البيانات من السحابة بنجاح!' : 'تم التحديث من الذاكرة المحلية');
+        showToast(res.source === 'cloud' ? `تمت المزامنة بنجاح! (${records.length} سجل)` : 'تم التحديث من الذاكرة المحلية');
       }
       if (pill) pill.innerHTML = `<i class="fa-solid fa-rotate"></i> <span>${currentSession.schoolCode}</span>`;
     }
