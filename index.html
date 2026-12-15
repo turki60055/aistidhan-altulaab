@@ -1517,19 +1517,6 @@
     </div>
   </div>
 
-  <!-- Modal 1.5: Admin & Guardian Electronic Signatures Modal -->
-  <div id="approval-sig-modal" class="modal no-print">
-    <div class="modal-content" style="max-width: 560px;">
-      <div class="modal-header">
-        <h3><i class="fa-solid fa-pen-nib"></i> التوقيع الإلكتروني لاعتماد خروج الطالب</h3>
-        <button class="close-btn" onclick="closeApprovalSigModal()">&times;</button>
-      </div>
-
-      <div id="approval-student-summary" style="background:#f0f9ff;border:1px solid #bae6fd;padding:0.75rem;border-radius:8px;margin-bottom:0.85rem;font-size:0.86rem;"></div>
-
-      <div class="sig-pad-wrapper">
-        <div class="sig-pad-header">
-          <span><i class="fa-solid fa-user-shield"></i> 1. توقيع الموظف الإداري (البوابة) *</span>
   <!-- Modal 1.5: Guardian Electronic Signature Modal -->
   <div id="approval-sig-modal" class="modal no-print">
     <div class="modal-content" style="max-width: 520px;">
@@ -2480,16 +2467,28 @@
       const req = records.find(r => r.id === id);
       if (!req) return;
       pendingApprovalId = id;
-      document.getElementById('approval-student-summary').innerHTML = `
-        <strong>الطالب:</strong> ${req.studentName} (${req.grade} - ${req.classSection}) | <strong>الرقم الأكاديمي:</strong> ${req.academicId}<br/>
-        <strong>المستلم:</strong> ${req.guardianName} (${req.relation}) | <strong>السبب:</strong> ${req.reason}
-      `;
-      document.getElementById('approval-guardian-label').textContent = req.guardianName;
-      document.getElementById('approval-sig-modal').classList.add('open');
+      const summaryEl = document.getElementById('approval-student-summary');
+      const labelEl = document.getElementById('approval-guardian-label');
+      const modalEl = document.getElementById('approval-sig-modal');
 
-      setTimeout(() => {
-        if (sigPads.guardian) { sigPads.guardian.resize(); sigPads.guardian.clear(); }
-      }, 60);
+      if (summaryEl) {
+        summaryEl.innerHTML = `
+          <strong>الطالب:</strong> ${req.studentName} (${req.grade} - ${req.classSection}) | <strong>الرقم الأكاديمي:</strong> ${req.academicId}<br/>
+          <strong>المستلم:</strong> ${req.guardianName} (${req.relation}) | <strong>السبب:</strong> ${req.reason}
+        `;
+      }
+      if (labelEl) labelEl.textContent = req.guardianName;
+      if (modalEl) modalEl.classList.add('open');
+
+      requestAnimationFrame(() => {
+        if (!sigPads.guardian) {
+          initSignaturePad('guardian', 'canvas-guardian-sig', 'placeholder-guardian');
+        }
+        if (sigPads.guardian) {
+          sigPads.guardian.resize();
+          sigPads.guardian.clear();
+        }
+      });
     }
 
     function closeApprovalSigModal() {
@@ -3009,6 +3008,9 @@
     }
 
     function openSettingsModal() {
+      const modal = document.getElementById('settings-modal');
+      if (modal) modal.classList.add('open');
+
       try {
         const elCode = document.getElementById('setting-school-code');
         const elRegion = document.getElementById('setting-region-name');
@@ -3034,8 +3036,6 @@
       } catch (err) {
         console.error(err);
       }
-      const modal = document.getElementById('settings-modal');
-      if (modal) modal.classList.add('open');
     }
 
     function closeSettingsModal() {
