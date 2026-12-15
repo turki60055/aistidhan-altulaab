@@ -1678,7 +1678,8 @@
 
   <script>
     const MINISTRY_LOGO = "https://imgg.io/images/2026/10/08/3a569384448cf40c2b220b57f6fb5653.png";
-    const CLOUD_TOPIC_PREFIX = "schperm_sync_v20_";
+    // Reliable open Firebase Realtime Database REST endpoint for instant cross-device JSON state sync
+    const CLOUD_DB_BASE = "https://schperm-live-default-rtdb.firebaseio.com/schools";
     let currentSession = JSON.parse(sessionStorage.getItem('school_perm_session')) || {
       loggedIn: false,
       role: 'deputy',
@@ -1689,7 +1690,6 @@
     let selectedLoginRole = 'deputy';
     let isSyncingNow = false;
     let liveSyncInterval = null;
-    let liveEventSource = null;
     let lastLocalMutationAt = 0;
 
     const DEFAULT_STUDENTS = [
@@ -1717,13 +1717,12 @@
 
     function getStorageKeys(code) {
       const safeCode = (code || 'NAJRAN-101').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-      const baseTopic = `${CLOUD_TOPIC_PREFIX}${safeCode.toLowerCase()}`;
+      const cloudRoot = `${CLOUD_DB_BASE}/${safeCode}`;
       return {
         local: `school_perm_state_${safeCode}`,
-        ntfyPost: `https://ntfy.sh/${baseTopic}_ev`,
-        ntfyGet: `https://ntfy.sh/${baseTopic}_ev/json?poll=1&since=all`,
-        ntfyMetaPost: `https://ntfy.sh/${baseTopic}_mt`,
-        ntfyMetaGet: `https://ntfy.sh/${baseTopic}_mt/json?poll=1&since=all`
+        stateUrl: `${cloudRoot}.json`,
+        recordsUrl: `${cloudRoot}/records.json`,
+        metaUrl: `${cloudRoot}/meta.json`
       };
     }
 
@@ -1735,36 +1734,17 @@
         .trim();
     }
 
-    async function fetchWithTimeout(url, options = {}, timeoutMs = 1800) {
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        const response = await fetch(url, { ...options, signal: controller.signal });
+        const response = await fetch(url, { ...options, signal: controller.signal, cache: 'no-store' });
         clearTimeout(timer);
         return response;
       } catch (err) {
         clearTimeout(timer);
         throw err;
       }
-    }
-
-    function parseRawPackets(rawText) {
-      if (!rawText) return [];
-      const lines = rawText.split('\n').filter(l => l.trim());
-      const parsed = [];
-      for (const line of lines) {
-        try {
-          const obj = JSON.parse(line.trim());
-          if (obj && typeof obj === 'object') {
-            if (obj.event === 'message' && obj.message) {
-              parsed.push(JSON.parse(obj.message));
-            } else if (!obj.event) {
-              parsed.push(obj);
-            }
-          }
-        } catch (e) {}
-      }
-      return parsed;
     }
 
     function mergeRecordsSafely(baseList, incomingList) {
@@ -1808,24 +1788,20 @@
       }
     }
 
-    function connectRealtimeSse(code) {
-      // Handled via fast multi-endpoint polling so Safari/Mobile never drops connection
-    }
-
     async function manualForceSync(silent = false) {
-      if (silent && Date.now() - lastLocalMutationAt < 6000) return;
+      if (silent && Date.now() - lastLocalMutationAt < 4000) return;
       const code = currentSession.schoolCode || settings.schoolCode || 'NAJRAN-101';
       const pill = document.getElementById('sync-status-pill');
       if (!silent && pill) {
-        pill.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>مزامنة سريعة...</span>`;
+        pill.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>مزامنة...</span>`;
       }
 
       const prevCount = records.length;
       const prevApproved = records.filter(r => r.status === 'approved').length;
 
-      // If manual click, push local state in background simultaneously while fetching cloud
+      // On manual click, push current local records & settings first so any offline/laptop records go up immediately
       if (!silent) {
-        saveAllSchoolState(null, {}, true);
+        await saveAllSchoolState(null, {}, true);
       }
 
       const res = await fetchSchoolStateFromCloud(code, silent);
@@ -1837,11 +1813,11 @@
           playNotificationBeep();
           showToast('تم استلام تحديث جديد تلقائياً!');
         } else if (!silent) {
-          showToast(`تمت المزامنة الفورية بنجاح (${records.length} سجل)`);
+          showToast(`تمت المزامنة الفورية بنجاح (${records.length} سجل | ${studentsDB.length} طالب)`);
         }
       } else if (!silent) {
         refreshAllViews();
-        showToast(`تم تحديث العرض (${records.length} سجل)`);
+        showToast(`تم تحديث البيانات (${records.length} سجل)`);
       }
 
       if (pill) {
@@ -1856,7 +1832,7 @@
         if (currentSession.loggedIn && !isSyncingNow && document.visibilityState === 'visible') {
           manualForceSync(true);
         }
-      }, 3500);
+      }, 3000);
     }
 
     async function fetchSchoolStateFromCloud(code, silent = false) {
@@ -1871,111 +1847,56 @@
       let mergedStudents = (localData && Array.isArray(localData.studentsDB) && localData.studentsDB.length > 0) ? [...localData.studentsDB] : [...DEFAULT_STUDENTS];
       let mergedSettings = { ...settings, ...(localData ? localData.settings : {}) };
       let mergedExcel = localData ? localData.excelLinkInfo : null;
-      let gotCloud = false;
-
-      // Fast parallel fetch from ntfy.sh with short 1.8s timeout so UI never hangs
-      const [ntEvRes, ntMtRes] = await Promise.all([
-        fetchWithTimeout(`${keys.ntfyGet}&t=${Date.now()}`, { method: 'GET' }, 1800).catch(() => null),
-        fetchWithTimeout(`${keys.ntfyMetaGet}&t=${Date.now()}`, { method: 'GET' }, 1800).catch(() => null)
-      ]);
-
-      const allPackets = [];
 
       try {
-        if (ntEvRes && ntEvRes.ok) {
-          allPackets.push(...parseRawPackets(await ntEvRes.text()));
+        const res = await fetchWithTimeout(`${keys.stateUrl}?t=${Date.now()}`, { method: 'GET' }, 4500);
+        if (res && res.ok) {
+          const cloudObj = await res.json();
+          if (cloudObj && typeof cloudObj === 'object') {
+            const meta = cloudObj.meta || {};
+            const clearedAt = meta.clearedAt || 0;
+
+            let cloudRecords = [];
+            if (cloudObj.records && typeof cloudObj.records === 'object') {
+              cloudRecords = Object.values(cloudObj.records).filter(r => r && r.id);
+            }
+
+            if (clearedAt > 0) {
+              mergedRecords = mergedRecords.filter(r => (r.createdAt || 0) > clearedAt);
+              cloudRecords = cloudRecords.filter(r => (r.createdAt || 0) > clearedAt);
+            }
+
+            mergedRecords = mergeRecordsSafely(mergedRecords, cloudRecords);
+
+            if (Array.isArray(meta.studentsDB) && meta.studentsDB.length > 0) {
+              mergedStudents = meta.studentsDB;
+            }
+            if (meta.settings) {
+              mergedSettings = { ...mergedSettings, ...meta.settings };
+            }
+            if (meta.excelLinkInfo !== undefined) {
+              mergedExcel = meta.excelLinkInfo;
+            }
+
+            const combined = {
+              records: mergedRecords,
+              studentsDB: mergedStudents,
+              excelLinkInfo: mergedExcel,
+              settings: mergedSettings,
+              updatedAt: Date.now()
+            };
+            try {
+              localStorage.setItem(keys.local, JSON.stringify(combined));
+            } catch (e) {}
+            return { data: combined, source: 'cloud' };
+          }
         }
       } catch (e) {}
-
-      try {
-        if (ntMtRes && ntMtRes.ok) {
-          allPackets.push(...parseRawPackets(await ntMtRes.text()));
-        }
-      } catch (e) {}
-
-      if (allPackets.length > 0) {
-        gotCloud = true;
-        let streamRecords = [];
-        let sigMap = new Map();
-        let streamStudents = [];
-        let latestSettings = null;
-        let latestExcelInfo = null;
-        let clearedAt = 0;
-
-        allPackets.forEach(m => {
-          if (!m || typeof m !== 'object') return;
-          if (m.clearedAt && m.clearedAt > clearedAt) {
-            clearedAt = m.clearedAt;
-            streamRecords = [];
-          }
-          if (m.rec && m.rec.id) {
-            streamRecords = mergeRecordsSafely(streamRecords, [m.rec]);
-          }
-          if (m.sigFor && m.sigData) {
-            sigMap.set(m.sigFor, m.sigData);
-          }
-          if (Array.isArray(m.recs) && m.recs.length > 0) {
-            streamRecords = mergeRecordsSafely(streamRecords, m.recs);
-          }
-          if (Array.isArray(m.studs) && m.studs.length > 0) {
-            const stMap = new Map(streamStudents.map(s => [(s.academicId || s.studentName), s]));
-            m.studs.forEach(s => stMap.set((s.academicId || s.studentName), s));
-            streamStudents = Array.from(stMap.values());
-          }
-          if (m.set) latestSettings = m.set;
-          if (m.exInfo !== undefined) latestExcelInfo = m.exInfo;
-        });
-
-        streamRecords.forEach(r => {
-          if (sigMap.has(r.id)) {
-            r.guardianSig = sigMap.get(r.id);
-          }
-        });
-
-        if (clearedAt > 0) {
-          mergedRecords = mergedRecords.filter(r => (r.createdAt || 0) > clearedAt);
-        }
-        mergedRecords = mergeRecordsSafely(mergedRecords, streamRecords);
-        if (streamStudents.length > 0) mergedStudents = streamStudents;
-        if (latestSettings) mergedSettings = { ...mergedSettings, ...latestSettings };
-        if (latestExcelInfo !== null) mergedExcel = latestExcelInfo;
-      }
-
-      if (gotCloud) {
-        const combined = {
-          records: mergedRecords,
-          studentsDB: mergedStudents,
-          excelLinkInfo: mergedExcel,
-          settings: mergedSettings,
-          updatedAt: Date.now()
-        };
-        try {
-          localStorage.setItem(keys.local, JSON.stringify(combined));
-        } catch (e) {}
-        return { data: combined, source: 'cloud' };
-      }
 
       if (localData) {
         return { data: localData, source: 'local' };
       }
       return { data: null, source: 'none' };
-    }
-
-    async function postFastCloud(ntfyUrl, payloadObj) {
-      try {
-        const res = await fetchWithTimeout(ntfyUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-          body: JSON.stringify(payloadObj)
-        }, 1800);
-        return res && res.ok;
-      } catch (e) {
-        return false;
-      }
-    }
-
-    function compressSignatureForCloud(sigDataUrl) {
-      return sigDataUrl || '';
     }
 
     async function saveAllSchoolState(changedRecord = null, extraMeta = {}, silentPill = false) {
@@ -2005,53 +1926,55 @@
 
       let anyOk = false;
       try {
-        if (changedRecord) {
-          const ultraLightRec = { ...changedRecord, guardianSig: '' };
-          const tasks = [
-            postFastCloud(keys.ntfyPost, { rec: ultraLightRec, ts: nowTs })
-          ];
-          if (changedRecord.guardianSig && changedRecord.guardianSig.length < 3500) {
-            tasks.push(postFastCloud(keys.ntfyPost, {
-              sigFor: changedRecord.id,
-              sigData: changedRecord.guardianSig,
-              ts: nowTs
-            }));
-          }
-          const results = await Promise.all(tasks);
-          anyOk = results.some(Boolean);
+        if (changedRecord && changedRecord.id) {
+          // Atomic PATCH for the specific record so concurrent devices never overwrite each other
+          const res = await fetchWithTimeout(`${CLOUD_DB_BASE}/${code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '')}/records/${encodeURIComponent(changedRecord.id)}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(changedRecord)
+          }, 4500);
+          anyOk = res && res.ok;
         } else {
-          // Batch records into lightweight chunks of 5 and send in parallel for instant completion
-          const parallelTasks = [
-            postFastCloud(keys.ntfyMetaPost, { set: settings, exInfo: excelLinkInfo, ts: nowTs })
+          // Sync full meta (settings + studentsDB + excelLinkInfo) and patch all records
+          const recordsMap = {};
+          records.forEach(r => {
+            if (r && r.id) recordsMap[r.id] = r;
+          });
+
+          const metaPayload = {
+            settings,
+            studentsDB,
+            excelLinkInfo,
+            updatedAt: nowTs
+          };
+          if (extraMeta.clearedAt) {
+            metaPayload.clearedAt = extraMeta.clearedAt;
+          }
+
+          const tasks = [
+            fetchWithTimeout(keys.metaUrl, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(metaPayload)
+            }, 5000)
           ];
 
           if (extraMeta.clearedAt) {
-            parallelTasks.push(postFastCloud(keys.ntfyPost, { clearedAt: extraMeta.clearedAt, ts: nowTs }));
+            tasks.push(fetchWithTimeout(keys.recordsUrl, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({})
+            }, 5000));
+          } else if (Object.keys(recordsMap).length > 0) {
+            tasks.push(fetchWithTimeout(keys.recordsUrl, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(recordsMap)
+            }, 5000));
           }
 
-          const lightRecords = records.map(r => ({ ...r, guardianSig: '' }));
-          for (let i = 0; i < lightRecords.length; i += 5) {
-            parallelTasks.push(postFastCloud(keys.ntfyPost, { recs: lightRecords.slice(i, i + 5), ts: nowTs }));
-          }
-
-          for (let i = 0; i < records.length; i++) {
-            if (records[i].guardianSig && records[i].guardianSig.length < 3500) {
-              parallelTasks.push(postFastCloud(keys.ntfyPost, {
-                sigFor: records[i].id,
-                sigData: records[i].guardianSig,
-                ts: nowTs
-              }));
-            }
-          }
-
-          if (studentsDB.length > 0 && studentsDB.length <= 450) {
-            for (let i = 0; i < studentsDB.length; i += 12) {
-              parallelTasks.push(postFastCloud(keys.ntfyMetaPost, { studs: studentsDB.slice(i, i + 12), ts: nowTs }));
-            }
-          }
-
-          const results = await Promise.all(parallelTasks);
-          anyOk = results.some(Boolean);
+          const results = await Promise.all(tasks);
+          anyOk = results.some(r => r && r.ok);
         }
 
         if (pill && !silentPill) {
