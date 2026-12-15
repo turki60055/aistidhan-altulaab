@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نظام إدارة استئذان الطلاب الذكي</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Top Navbar -->
+  <header class="navbar no-print">
+    <div class="brand">
+      <div class="brand-icon"><i class="fa-solid fa-school"></i></div>
+      <div>
+        <h1>نظام استئذان الطلاب</h1>
+        <span id="school-subtitle">مدرسة المغيرة بن شعبة المتوسطة والثانوية - البوابة الموحدة</span>
+      </div>
+    </div>
+
+    <div class="role-switcher">
+      <button class="role-btn active" data-tab="deputy" onclick="switchTab('deputy')">
+        <i class="fa-solid fa-user-tie"></i>
+        <span>حساب الوكيل</span>
+      </button>
+      <button class="role-btn" data-tab="admin" onclick="switchTab('admin')">
+        <i class="fa-solid fa-shield-halved"></i>
+        <span>الموظف الإداري (البوابة)</span>
+        <span class="badge-count" id="pending-badge">0</span>
+      </button>
+      <button class="role-btn" data-tab="reports" onclick="switchTab('reports')">
+        <i class="fa-solid fa-chart-pie"></i>
+        <span>الإحصائيات والتقارير</span>
+      </button>
+    </div>
+
+    <div class="header-actions">
+      <button class="btn btn-settings-nav" onclick="openSettingsModal()" title="إعدادات المدرسة والطلاب">
+        <i class="fa-solid fa-gear"></i> <span>الإعدادات والطلاب</span>
+      </button>
+      <div class="live-clock" id="live-clock">--:--</div>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="toast-container no-print"></div>
+
+  <!-- Main Container -->
+  <main class="container no-print">
+    <!-- TAB 1: DEPUTY VIEW -->
+    <section id="tab-deputy" class="tab-content active">
+      <div class="grid-2">
+        <!-- New Permission Form -->
+        <div class="card">
+          <div class="card-header">
+            <h2><i class="fa-solid fa-file-circle-plus"></i> تسجيل طلب استئذان جديد</h2>
+            <span class="pill" id="students-db-badge">0 طالب مسجل</span>
+          </div>
+          <form id="permission-form" onsubmit="submitPermission(event)">
+            <!-- Step 1: Filter by Grade & Class -->
+            <div class="filter-box">
+              <div class="filter-box-title"><i class="fa-solid fa-filter"></i> 1. تحديد الصف والفصل واختيار الطالب</div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>الصف الدراسي *</label>
+                  <select id="grade" required onchange="onGradeOrClassChange()">
+                    <option value="">اختر الصف...</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>الفصل / الشعبة *</label>
+                  <select id="classSection" required onchange="onGradeOrClassChange()">
+                    <option value="">اختر الفصل...</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>اختيار اسم الطالب (أو كتابة الاسم يدوياً) *</label>
+                <div class="student-select-wrap">
+                  <select id="studentSelect" onchange="onStudentSelected()">
+                    <option value="">-- اختر الصف والفصل أولاً لعرض الطلاب --</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Step 2: Student & Guardian Details (Auto-filled & Editable) -->
+            <div class="form-row">
+              <div class="form-group">
+                <label>اسم الطالب الرباعي *</label>
+                <input type="text" id="studentName" required placeholder="يظهر تلقائياً عند اختيار الطالب أو اكتبه يدوياً" />
+              </div>
+              <div class="form-group">
+                <label>الرقم الأكاديمي *</label>
+                <input type="text" id="academicId" required placeholder="الرقم الأكاديمي للطالب" />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>اسم المستلم (ولي الأمر - قابل للتعديل) *</label>
+                <input type="text" id="guardianName" required placeholder="اسم ولي الأمر المستلم" />
+              </div>
+              <div class="form-group">
+                <label>صلة القرابة *</label>
+                <select id="relation" required>
+                  <option value="الأب">الأب</option>
+                  <option value="الأخ">الأخ</option>
+                  <option value="العم">العم</option>
+                  <option value="الخال">الخال</option>
+                  <option value="الأم">الأم</option>
+                  <option value="مفوض رسمي">مفوض رسمي</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>رقم جوال ولي الأمر *</label>
+                <input type="tel" id="guardianPhone" required placeholder="05XXXXXXXX" />
+              </div>
+              <div class="form-group">
+                <label>اسم الوكيل المصرّح *</label>
+                <input type="text" id="deputyName" required />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>سبب الاستئذان *</label>
+                <select id="reason" required>
+                  <option value="موعد طبي / مستشفى">موعد طبي / مستشفى</option>
+                  <option value="ظرف عائلي طارئ">ظرف عائلي طارئ</option>
+                  <option value="مراجعة جهة حكومية">مراجعة جهة حكومية</option>
+                  <option value="وعكة صحية بالمدرسة">وعكة صحية بالمدرسة</option>
+                  <option value="أخرى">أخرى</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>ملاحظات الوكيل</label>
+                <input type="text" id="deputyNotes" placeholder="تم التواصل مع ولي الأمر..." />
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">
+              <i class="fa-solid fa-paper-plane"></i> إرسال طلب الاستئذان للموظف الإداري
+            </button>
+          </form>
+        </div>
+
+        <!-- Deputy Recent Requests -->
+        <div class="card">
+          <div class="card-header">
+            <h2><i class="fa-solid fa-clock-rotate-left"></i> متابعة طلبات اليوم</h2>
+            <span class="pill" id="deputy-today-count">0 طلبات</span>
+          </div>
+          <div id="deputy-list" class="request-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ADMIN GATEKEEPER VIEW -->
+    <section id="tab-admin" class="tab-content">
+      <div class="admin-banner">
+        <div>
+          <h2><i class="fa-solid fa-door-open"></i> شاشة الموظف الإداري وبوابة الخروج</h2>
+          <p>الموظف الإداري المناوب: <strong id="banner-admin-name">أ. تركي محمد بالحارث</strong> — مراجعة الطلبات واعتماد الخروج.</p>
+        </div>
+        <div class="admin-quick-stats">
+          <div class="mini-stat">
+            <span id="admin-stat-pending">0</span>
+            <small>بانتظار الاعتماد</small>
+          </div>
+          <div class="mini-stat">
+            <span id="admin-stat-approved">0</span>
+            <small>تم السماح بالخروج</small>
+          </div>
+        </div>
+      </div>
+
+      <h3 class="section-title">الطلبات الواردة بانتظار السماح بالخروج</h3>
+      <div id="admin-pending-grid" class="cards-grid"></div>
+
+      <h3 class="section-title mt-4">الطلبات المعتمدة والمرفوضة اليوم</h3>
+      <div id="admin-processed-grid" class="cards-grid"></div>
+    </section>
+
+    <!-- TAB 3: REPORTS & ANALYTICS -->
+    <section id="tab-reports" class="tab-content">
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-icon blue"><i class="fa-solid fa-list-check"></i></div>
+          <div>
+            <h3 id="rep-total">0</h3>
+            <p>إجمالي الطلبات</p>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon green"><i class="fa-solid fa-circle-check"></i></div>
+          <div>
+            <h3 id="rep-approved">0</h3>
+            <p>تم السماح بالخروج</p>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon amber"><i class="fa-solid fa-hourglass-half"></i></div>
+          <div>
+            <h3 id="rep-pending">0</h3>
+            <p>قيد الانتظار</p>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon red"><i class="fa-solid fa-circle-xmark"></i></div>
+          <div>
+            <h3 id="rep-rejected">0</h3>
+            <p>مرفوضة</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header wrap">
+          <h2><i class="fa-solid fa-table-list"></i> سجل الاستئذان المفصل والتقارير</h2>
+          <div class="toolbar">
+            <input type="text" id="search-input" placeholder="بحث بالاسم أو الرقم الأكاديمي..." oninput="renderReports()" />
+            <select id="filter-status" onchange="renderReports()">
+              <option value="all">جميع الحالات</option>
+              <option value="approved">تم الخروج (معتمد)</option>
+              <option value="pending">بانتظار الاعتماد</option>
+              <option value="rejected">مرفوض</option>
+            </select>
+            <input type="date" id="filter-date" onchange="renderReports()" />
+            <button class="btn btn-success" onclick="exportToExcel()">
+              <i class="fa-solid fa-file-excel"></i> تصدير Excel
+            </button>
+            <button class="btn btn-primary" onclick="printDetailedReport()">
+              <i class="fa-solid fa-print"></i> طباعة تقرير مفصل
+            </button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>التاريخ</th>
+                <th>الرقم الأكاديمي</th>
+                <th>اسم الطالب</th>
+                <th>الصف والفصل</th>
+                <th>سبب الاستئذان</th>
+                <th>الوكيل</th>
+                <th>المستلم وصلته</th>
+                <th>وقت الطلب</th>
+                <th>وقت الخروج</th>
+                <th>الموظف الإداري</th>
+                <th>الحالة</th>
+                <th>إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="reports-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: Compact Exit Permit Preview & Print -->
+  <div id="permit-modal" class="modal no-print">
+    <div class="modal-content permit-modal-box">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-print"></i> معاينة تصريح الخروج الرسمي (حجم مدمج A5/A4)</h3>
+        <button class="close-btn" onclick="closePermitModal()">&times;</button>
+      </div>
+      <div id="permit-preview-area" class="permit-preview-wrapper"></div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closePermitModal()">إغلاق</button>
+        <button class="btn btn-primary" onclick="triggerPrint()">
+          <i class="fa-solid fa-print"></i> طباعة التصريح الآن
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: School Settings & Excel Student Import -->
+  <div id="settings-modal" class="modal no-print">
+    <div class="modal-content settings-modal-box">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-gear"></i> إعدادات المدرسة وقاعدة بيانات الطلاب</h3>
+        <button class="close-btn" onclick="closeSettingsModal()">&times;</button>
+      </div>
+
+      <div class="settings-section">
+        <h4><i class="fa-solid fa-building-columns"></i> بيانات المدرسة والموظفين</h4>
+        <div class="form-row">
+          <div class="form-group">
+            <label>اسم المدرسة</label>
+            <input type="text" id="setting-school-name" />
+          </div>
+          <div class="form-group">
+            <label>اسم مدير المدرسة</label>
+            <input type="text" id="setting-principal-name" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>اسم الموظف الإداري (المسؤول عن البوابة والتقارير)</label>
+            <input type="text" id="setting-admin-name" />
+          </div>
+          <div class="form-group">
+            <label>اسم الوكيل الافتراضي</label>
+            <input type="text" id="setting-deputy-name" />
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section excel-box">
+        <h4><i class="fa-solid fa-file-excel text-success"></i> استيراد بيانات الطلاب من ملف Excel</h4>
+        <p class="hint mb-2">
+          1. حمّل قالب الإكسل الفارغ، ثم عبّئ الأعمدة: <strong>(اسم الطالب، الرقم الأكاديمي، الصف، الفصل، اسم ولي الأمر، جوال ولي الأمر)</strong>.<br/>
+          2. ارفع الملف هنا ليتم إدراج جميع الطلاب والصفوف والفصول في القائمة تلقائياً.
+        </p>
+        <div class="excel-actions">
+          <button type="button" class="btn btn-success btn-sm" onclick="downloadStudentTemplate()">
+            <i class="fa-solid fa-download"></i> تنزيل قالب Excel للتعبئة
+          </button>
+          <label class="btn btn-primary btn-sm file-upload-btn">
+            <i class="fa-solid fa-upload"></i> رفع ملف Excel الطلاب
+            <input type="file" id="excel-upload-input" accept=".xlsx,.xls,.csv" onchange="importStudentsExcel(event)" hidden />
+          </label>
+        </div>
+        <div class="db-status-bar">
+          <span>عدد الطلاب المحفوظين حالياً في النظام: <strong id="modal-students-count">0</strong> طالب</span>
+          <button type="button" class="btn btn-outline btn-sm" onclick="resetSampleStudents()">استعادة بيانات تجريبية</button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h4><i class="fa-solid fa-database"></i> إدارة سجل الاستئذان</h4>
+        <div class="flex-gap">
+          <button type="button" class="btn btn-danger btn-sm" onclick="clearAllRecords()">مسح سجل الاستئذان فقط</button>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeSettingsModal()">إلغاء</button>
+        <button class="btn btn-primary" onclick="saveSettings()">
+          <i class="fa-solid fa-floppy-disk"></i> حفظ الإعدادات
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dedicated Print Container -->
+  <div id="print-area" class="print-only"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
