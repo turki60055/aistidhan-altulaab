@@ -1678,13 +1678,16 @@
 
   <script>
     const MINISTRY_LOGO = "https://imgg.io/images/2026/10/08/3a569384448cf40c2b220b57f6fb5653.png";
-    // Real live cloud pub/sub & history channel (CORS-enabled, works across all browsers & mobile networks)
+    // Dual-layer cloud architecture: Permanent JSON Blob storage + Instant Live Pub/Sub
+    const JSONBLOB_API = "https://jsonblob.com/api/jsonBlob";
     const LIVE_BROKER_BASE = "https://ntfy.sh";
-    let currentSession = JSON.parse(sessionStorage.getItem('school_perm_session')) || {
+
+    let currentSession = JSON.parse(localStorage.getItem('school_perm_session_v10')) || {
       loggedIn: false,
       role: 'deputy',
       schoolCode: 'NAJRAN-101',
-      userName: ''
+      userName: '',
+      blobId: ''
     };
 
     let selectedLoginRole = 'deputy';
@@ -1718,14 +1721,30 @@
 
     function getStorageKeys(code) {
       const safeCode = (code || 'NAJRAN-101').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-      const topic = `schperm_v9_${safeCode.toLowerCase()}`;
+      const topic = `schperm_v10_${safeCode.toLowerCase()}`;
       return {
         local: `school_perm_state_${safeCode}`,
+        blobMap: `school_perm_blob_${safeCode}`,
         topic,
         postUrl: `${LIVE_BROKER_BASE}/${topic}`,
         pollUrl: `${LIVE_BROKER_BASE}/${topic}/json?poll=1&since=all`,
         sseUrl: `${LIVE_BROKER_BASE}/${topic}/sse`
       };
+    }
+
+    function getSavedBlobId(code) {
+      const keys = getStorageKeys(code);
+      return currentSession.blobId || localStorage.getItem(keys.blobMap) || '';
+    }
+
+    function setSavedBlobId(code, blobId) {
+      if (!blobId) return;
+      const keys = getStorageKeys(code);
+      localStorage.setItem(keys.blobMap, blobId);
+      currentSession.blobId = blobId;
+      try {
+        localStorage.setItem('school_perm_session_v10', JSON.stringify(currentSession));
+      } catch (e) {}
     }
 
     function normalizeDigits(str) {
@@ -1797,7 +1816,7 @@
         pill.style.background = 'rgba(16, 185, 129, 0.25)';
         pill.style.borderColor = 'rgba(52, 211, 153, 0.95)';
         pill.style.color = '#a7f3d0';
-        pill.innerHTML = `<i class="fa-solid fa-wifi"></i> <span>${labelOverride || code + ' (متصل بالسحابة)'}</span>`;
+        pill.innerHTML = `<i class="fa-solid fa-wifi"></i> <span>${labelOverride || code + ' (متزامن سحابياً)'}</span>`;
       } else {
         pill.style.background = 'rgba(245, 158, 11, 0.25)';
         pill.style.borderColor = 'rgba(251, 191, 36, 0.9)';
@@ -1806,11 +1825,58 @@
       }
     }
 
+    async function savePermanentCloudBlob(code, payloadObj) {
+      let blobId = getSavedBlobId(code);
+      try {
+        if (blobId) {
+          const putRes = await fetchWithTimeout(`${JSONBLOB_API}/${blobId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify(payloadObj)
+          }, 4500);
+          if (putRes && putRes.ok) return blobId;
+        }
+        const postRes = await fetchWithTimeout(JSONBLOB_API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify(payloadObj)
+        }, 4500);
+        if (postRes && postRes.ok) {
+          const loc = postRes.headers.get('Location') || postRes.headers.get('x-jsonblob') || '';
+          const newId = loc.split('/').pop();
+          if (newId) {
+            setSavedBlobId(code, newId);
+            return newId;
+          }
+        }
+      } catch (e) {}
+      return blobId || '';
+    }
+
+    async function loadPermanentCloudBlob(code) {
+      const blobId = getSavedBlobId(code);
+      if (!blobId) return null;
+      try {
+        const res = await fetchWithTimeout(`${JSONBLOB_API}/${blobId}?t=${Date.now()}`, {
+          method: 'GET',
+          headers: { 'Accept': 'application/json' }
+        }, 4500);
+        if (res && res.ok) {
+          return await res.json();
+        }
+      } catch (e) {}
+      return null;
+    }
+
     function processIncomingCloudMessage(rawMsg, stateAcc) {
       if (!rawMsg) return false;
       try {
         const pkt = typeof rawMsg === 'string' ? JSON.parse(rawMsg) : rawMsg;
         if (!pkt || !pkt.t) return false;
+
+        if (pkt.blobId && stateAcc.code) {
+          setSavedBlobId(stateAcc.code, pkt.blobId);
+        }
 
         if (pkt.t === 'rec' && pkt.r && pkt.r.id) {
           stateAcc.records.push(pkt.r);
@@ -1883,7 +1949,7 @@
         } else if (!silent) {
           showToast(res.source === 'cloud'
             ? `تمت المزامنة السحابية بنجاح (${records.length} سجل | ${studentsDB.length} طالب)`
-            : `تعذر الوصول للسحابة، تم تحميل البيانات المحلية (${records.length} سجل)`);
+            : `تم تحميل البيانات المحفوظة (${records.length} سجل)`);
         }
       } else if (!silent) {
         refreshAllViews();
@@ -1903,7 +1969,6 @@
       const code = currentSession.schoolCode || settings.schoolCode || 'NAJRAN-101';
       const keys = getStorageKeys(code);
 
-      // Instant SSE push listener (< 1 second delivery across laptop & mobile)
       try {
         liveEventSource = new EventSource(keys.sseUrl);
         liveEventSource.onmessage = (ev) => {
@@ -1911,7 +1976,7 @@
           try {
             const wrapper = JSON.parse(ev.data);
             if (wrapper && wrapper.event === 'message' && wrapper.message) {
-              const acc = { records: [], sigs: {}, settings: { ...settings }, studentsMap: new Map(), stuTs: 0, metaTs: 0, clearedAt: 0 };
+              const acc = { code, records: [], sigs: {}, settings: { ...settings }, studentsMap: new Map(), stuTs: 0, metaTs: 0, clearedAt: 0 };
               if (processIncomingCloudMessage(wrapper.message, acc)) {
                 if (acc.clearedAt > 0) {
                   records = records.filter(r => (r.createdAt || 0) > acc.clearedAt);
@@ -1948,12 +2013,11 @@
         };
       } catch (e) {}
 
-      // Backup polling every 4 seconds
       liveSyncInterval = setInterval(() => {
         if (currentSession.loggedIn && !isSyncingNow && document.visibilityState === 'visible') {
           manualForceSync(true);
         }
-      }, 4000);
+      }, 4500);
     }
 
     async function fetchSchoolStateFromCloud(code, silent = false) {
@@ -1968,13 +2032,17 @@
       let mergedStudents = (localData && Array.isArray(localData.studentsDB) && localData.studentsDB.length > 0) ? [...localData.studentsDB] : [...DEFAULT_STUDENTS];
       let mergedSettings = { ...settings, ...(localData ? localData.settings : {}) };
       let mergedExcel = localData ? localData.excelLinkInfo : null;
+      let cloudHit = false;
 
+      // 1. Fetch from broker (discovers blobId + recent live updates)
       try {
-        const res = await fetchWithTimeout(`${keys.pollUrl}&t=${Date.now()}`, { method: 'GET' }, 4500);
+        const res = await fetchWithTimeout(`${keys.pollUrl}&t=${Date.now()}`, { method: 'GET' }, 4000);
         if (res && res.ok) {
+          cloudHit = true;
           const text = await res.text();
           const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
           const acc = {
+            code,
             records: [],
             sigs: {},
             settings: { ...mergedSettings },
@@ -1992,6 +2060,24 @@
                 processIncomingCloudMessage(wrapper.message, acc);
               }
             } catch (e) {}
+          }
+
+          // 2. Fetch permanent JSON Blob if available
+          const permBlob = await loadPermanentCloudBlob(code);
+          if (permBlob) {
+            cloudHit = true;
+            if (Array.isArray(permBlob.records)) {
+              mergedRecords = mergeRecordsSafely(mergedRecords, permBlob.records);
+            }
+            if (Array.isArray(permBlob.studentsDB) && permBlob.studentsDB.length > 0) {
+              mergedStudents = permBlob.studentsDB;
+            }
+            if (permBlob.settings) {
+              mergedSettings = { ...mergedSettings, ...permBlob.settings };
+            }
+            if (permBlob.excelLinkInfo !== undefined) {
+              mergedExcel = permBlob.excelLinkInfo;
+            }
           }
 
           if (acc.clearedAt > 0) {
@@ -2012,20 +2098,31 @@
             mergedSettings = { ...mergedSettings, ...acc.settings };
             mergedExcel = acc.excelLinkInfo;
           }
-
-          const combined = {
-            records: mergedRecords,
-            studentsDB: mergedStudents,
-            excelLinkInfo: mergedExcel,
-            settings: mergedSettings,
-            updatedAt: Date.now()
-          };
-          try {
-            localStorage.setItem(keys.local, JSON.stringify(combined));
-          } catch (e) {}
-          return { data: combined, source: 'cloud' };
         }
-      } catch (e) {}
+      } catch (e) {
+        const permBlob = await loadPermanentCloudBlob(code);
+        if (permBlob) {
+          cloudHit = true;
+          if (Array.isArray(permBlob.records)) mergedRecords = mergeRecordsSafely(mergedRecords, permBlob.records);
+          if (Array.isArray(permBlob.studentsDB) && permBlob.studentsDB.length > 0) mergedStudents = permBlob.studentsDB;
+          if (permBlob.settings) mergedSettings = { ...mergedSettings, ...permBlob.settings };
+          if (permBlob.excelLinkInfo !== undefined) mergedExcel = permBlob.excelLinkInfo;
+        }
+      }
+
+      if (cloudHit) {
+        const combined = {
+          records: mergedRecords,
+          studentsDB: mergedStudents,
+          excelLinkInfo: mergedExcel,
+          settings: mergedSettings,
+          updatedAt: Date.now()
+        };
+        try {
+          localStorage.setItem(keys.local, JSON.stringify(combined));
+        } catch (e) {}
+        return { data: combined, source: 'cloud' };
+      }
 
       if (localData) {
         return { data: localData, source: 'local' };
@@ -2043,14 +2140,16 @@
       const pill = document.getElementById('sync-status-pill');
       const nowTs = Date.now();
 
+      const fullPayload = {
+        records,
+        studentsDB,
+        excelLinkInfo,
+        settings,
+        updatedAt: nowTs
+      };
+
       try {
-        localStorage.setItem(keys.local, JSON.stringify({
-          records,
-          studentsDB,
-          excelLinkInfo,
-          settings,
-          updatedAt: nowTs
-        }));
+        localStorage.setItem(keys.local, JSON.stringify(fullPayload));
       } catch (e) {}
 
       refreshAllViews();
@@ -2060,42 +2159,35 @@
 
       let anyOk = false;
       try {
+        // Save full state to permanent JSON Blob
+        const activeBlobId = await savePermanentCloudBlob(code, fullPayload);
+        if (activeBlobId) anyOk = true;
+
         if (changedRecord && changedRecord.id) {
-          // Send lightweight record (< 650 bytes) + separate signature packet so broker never drops large payloads
           const lightRec = { ...changedRecord, guardianSig: '' };
-          const tasks = [publishPacketToBroker(keys.postUrl, { t: 'rec', r: lightRec })];
+          const tasks = [publishPacketToBroker(keys.postUrl, { t: 'rec', blobId: activeBlobId, r: lightRec })];
           if (changedRecord.guardianSig) {
             tasks.push(publishPacketToBroker(keys.postUrl, { t: 'sig', id: changedRecord.id, sig: changedRecord.guardianSig }));
           }
           const results = await Promise.all(tasks);
-          anyOk = results.some(Boolean);
+          if (results.some(Boolean)) anyOk = true;
         } else {
-          // Send meta + all records individually + students in small chunks of 15
           const metaPacket = {
             t: 'meta',
             ts: nowTs,
+            blobId: activeBlobId,
             settings,
             excelLinkInfo,
             clearedAt: extraMeta.clearedAt || 0
           };
-          anyOk = await publishPacketToBroker(keys.postUrl, metaPacket);
+          const okMeta = await publishPacketToBroker(keys.postUrl, metaPacket);
+          if (okMeta) anyOk = true;
 
+          // Also publish recent 10 records individually as fallback if blob is blocked
           if (!extraMeta.clearedAt) {
-            for (const rec of records.slice(0, 40)) {
+            for (const rec of records.slice(0, 10)) {
               const lightRec = { ...rec, guardianSig: '' };
-              const ok = await publishPacketToBroker(keys.postUrl, { t: 'rec', r: lightRec });
-              if (ok) anyOk = true;
-              if (rec.guardianSig) {
-                await publishPacketToBroker(keys.postUrl, { t: 'sig', id: rec.id, sig: rec.guardianSig });
-              }
-            }
-          }
-
-          if (Array.isArray(studentsDB) && studentsDB.length > 0) {
-            const chunkSize = 15;
-            for (let i = 0; i < studentsDB.length; i += chunkSize) {
-              const chunk = studentsDB.slice(i, i + chunkSize);
-              const ok = await publishPacketToBroker(keys.postUrl, { t: 'stu', batchTs: nowTs, list: chunk });
+              const ok = await publishPacketToBroker(keys.postUrl, { t: 'rec', blobId: activeBlobId, r: lightRec });
               if (ok) anyOk = true;
             }
           }
@@ -2116,8 +2208,9 @@
 
     function checkUrlQuickLink() {
       const params = new URLSearchParams(window.location.search);
-      const codeParam = params.get('school');
-      const roleParam = params.get('role');
+      const codeParam = params.get('school') || params.get('s');
+      const roleParam = params.get('role') || params.get('r');
+      const blobParam = params.get('b');
       const dPin = params.get('dp');
       const aPin = params.get('ap');
 
@@ -2126,6 +2219,8 @@
         const codeField = document.getElementById('login-school-code');
         if (codeField) codeField.value = cleanCode;
         settings.schoolCode = cleanCode;
+        currentSession.schoolCode = cleanCode;
+        if (blobParam) setSavedBlobId(cleanCode, blobParam);
         if (dPin) settings.deputyPin = normalizeDigits(dPin);
         if (aPin) settings.adminPin = normalizeDigits(aPin);
 
@@ -2137,14 +2232,17 @@
 
     function buildShortMobileUrl() {
       const code = (currentSession.schoolCode || settings.schoolCode || 'NAJRAN-101').trim().toUpperCase();
+      const blobId = getSavedBlobId(code);
       let baseUrl = window.location.href.split('?')[0].split('#')[0];
       if (!baseUrl || baseUrl === 'about:srcdoc' || baseUrl.startsWith('blob:')) {
         baseUrl = (document.referrer && document.referrer.startsWith('http')) ? document.referrer.split('?')[0].split('#')[0] : window.location.origin;
       }
-      return `${baseUrl}?school=${encodeURIComponent(code)}&role=admin&dp=${encodeURIComponent(settings.deputyPin)}&ap=${encodeURIComponent(settings.adminPin)}`;
+      const bQuery = blobId ? `&b=${encodeURIComponent(blobId)}` : '';
+      return `${baseUrl}?s=${encodeURIComponent(code)}&r=admin&dp=${encodeURIComponent(settings.deputyPin)}&ap=${encodeURIComponent(settings.adminPin)}${bQuery}`;
     }
 
-    function copyMobileQuickLink() {
+    async function copyMobileQuickLink() {
+      await saveAllSchoolState();
       const shortUrl = buildShortMobileUrl();
       const box = document.getElementById('mobile-link-display-box');
       const field = document.getElementById('mobile-quick-url-field');
@@ -2161,13 +2259,12 @@
         copied = document.execCommand('copy');
       } catch (e) {}
 
-      saveAllSchoolState();
-      showToast(copied ? 'تم نسخ الرابط القصير بنجاح! أرسله للجوال وافتحه.' : 'تم تجهيز الرابط القصير في المربع الأزرق أعلاه.');
+      showToast(copied ? 'تم نسخ الرابط القصير المزامَن بنجاح!' : 'تم تجهيز الرابط القصير في المربع الأزرق أعلاه.');
     }
 
-    function shareMobileWhatsAppLink() {
+    async function shareMobileWhatsAppLink() {
+      await saveAllSchoolState();
       const shortUrl = buildShortMobileUrl();
-      saveAllSchoolState();
       const msg = encodeURIComponent(`رابط نظام استئذان الطلاب (${settings.schoolName})\nرمز المدرسة: ${settings.schoolCode}\n${shortUrl}`);
       window.open(`https://wa.me/?text=${msg}`, '_blank');
     }
@@ -2250,9 +2347,10 @@
         loggedIn: true,
         role: selectedLoginRole,
         schoolCode: codeInput,
-        userName: resolvedUserName
+        userName: resolvedUserName,
+        blobId: getSavedBlobId(codeInput)
       };
-      sessionStorage.setItem('school_perm_session', JSON.stringify(currentSession));
+      localStorage.setItem('school_perm_session_v10', JSON.stringify(currentSession));
       document.getElementById('login-pin').value = '';
       applyRolePermissions();
       saveAllSchoolState();
@@ -2298,7 +2396,7 @@
         liveEventSource = null;
       }
       currentSession.loggedIn = false;
-      sessionStorage.removeItem('school_perm_session');
+      localStorage.setItem('school_perm_session_v10', JSON.stringify(currentSession));
       document.getElementById('login-overlay').classList.remove('hidden');
       showToast('تم تسجيل الخروج بنجاح');
     }
