@@ -1039,23 +1039,26 @@
     .report-print-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.74rem;
+      font-size: 0.72rem;
       margin-bottom: 0.85rem;
       table-layout: auto;
     }
 
     .report-print-table th, .report-print-table td {
       border: 1px solid #64748b;
-      padding: 0.34rem 0.32rem;
+      padding: 0.35rem 0.28rem;
       text-align: center;
       font-weight: 700;
-      word-break: break-word;
+      word-break: normal;
+      overflow-wrap: break-word;
     }
 
     .report-print-table th {
       background: #0f766e;
       color: #ffffff;
       font-weight: 900;
+      white-space: nowrap;
+      font-size: 0.7rem;
     }
 
     .report-print-table tr:nth-child(even) {
@@ -1073,12 +1076,12 @@
       font-weight: 800;
     }
 
-    /* Print Rules */
+    /* Print Rules - Adaptive Portrait & Landscape */
     .print-only { display: none; }
 
     @media print {
       @page {
-        size: A4 portrait;
+        size: auto;
         margin: 8mm;
       }
       .no-print { display: none !important; }
@@ -1095,6 +1098,35 @@
       .official-doc-frame.full-report {
         box-shadow: none;
         width: 100%;
+        padding: 0.85rem 1rem;
+      }
+
+      .report-print-table {
+        width: 100%;
+        font-size: 9.5px;
+      }
+
+      .report-print-table th {
+        font-size: 9px;
+        padding: 4px 3px;
+        white-space: nowrap;
+      }
+
+      .report-print-table td {
+        padding: 4px 3px;
+      }
+    }
+
+    @media print and (orientation: landscape) {
+      .report-print-table {
+        font-size: 11px;
+      }
+      .report-print-table th {
+        font-size: 10.5px;
+        padding: 5px 4px;
+      }
+      .report-print-table td {
+        padding: 5px 4px;
       }
     }
   </style>
