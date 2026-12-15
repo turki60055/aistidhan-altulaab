@@ -2797,7 +2797,7 @@
         if (!existing) {
           map.set(cr.id, cr);
         } else {
-          // Keep whichever has the more advanced status (approved/rejected overrides pending) and preserve local signatures
+          // Keep whichever has the more advanced status (approved/rejected overrides pending) and merge signatures
           const statusRank = { pending: 1, approved: 2, rejected: 2 };
           const crRank = statusRank[cr.status] || 1;
           const exRank = statusRank[existing.status] || 1;
@@ -2806,8 +2806,8 @@
             ...existing,
             ...chosen,
             deputySig: existing.deputySig || chosen.deputySig || '',
-            adminSig: existing.adminSig || chosen.adminSig || '',
-            guardianSig: existing.guardianSig || chosen.guardianSig || ''
+            adminSig: chosen.adminSig || existing.adminSig || '',
+            guardianSig: chosen.guardianSig || existing.guardianSig || ''
           });
         }
       });
@@ -2881,6 +2881,23 @@
       return { data: null, source: 'none', cloudUpdatedAt: 0 };
     }
 
+    function compressSignatureDataURL(dataUrl) {
+      if (!dataUrl || !dataUrl.startsWith('data:image')) return dataUrl || '';
+      try {
+        const img = new Image();
+        img.src = dataUrl;
+        const c = document.createElement('canvas');
+        c.width = 180;
+        c.height = 65;
+        const ctx = c.getContext('2d');
+        if (img.complete && img.naturalWidth > 0) {
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          return c.toDataURL('image/png');
+        }
+      } catch (e) {}
+      return dataUrl;
+    }
+
     async function saveAllSchoolState() {
       const code = currentSession.schoolCode || 'NAJRAN-101';
       const keys = getStorageKeys(code);
@@ -2899,16 +2916,17 @@
         localStorage.setItem(keys.local, JSON.stringify(fullPayload));
       } catch (e) {}
 
-      const lightRecords = records.slice(0, 60).map(r => ({
+      // Keep compact signatures for recent 15 records so deputy & admin see signatures & approvals across devices
+      const syncRecords = records.slice(0, 45).map((r, index) => ({
         ...r,
-        deputySig: '',
-        adminSig: '',
-        guardianSig: ''
+        deputySig: index < 15 ? (r.deputySig || '') : '',
+        adminSig: index < 15 ? (r.adminSig || '') : '',
+        guardianSig: index < 15 ? (r.guardianSig || '') : ''
       }));
 
       const cloudPayload = {
-        records: lightRecords,
-        studentsDB: studentsDB.slice(0, 200),
+        records: syncRecords,
+        studentsDB: studentsDB.slice(0, 180),
         excelLinkInfo,
         settings,
         updatedAt: nowTs
@@ -2925,7 +2943,7 @@
           lastKnownCloudTimestamp = nowTs;
           if (pill) {
             pill.style.borderColor = 'rgba(52, 211, 153, 0.85)';
-            pill.innerHTML = `<i class="fa-solid fa-cloud-check"></i> <span>${code} (متزامن)</span>`;
+            pill.innerHTML = `<i class="fa-solid fa-cloud-check"></i> <span>${code} (متزامن لحظياً)</span>`;
           }
         }
       } catch (e) {
@@ -2943,19 +2961,23 @@
         if (!currentSession.loggedIn) return;
         const code = currentSession.schoolCode;
         const prevPendingCount = records.filter(r => r.status === 'pending').length;
-        const prevTotalCount = records.length;
+        const prevApprovedCount = records.filter(r => r.status === 'approved').length;
+        const prevRejectedCount = records.filter(r => r.status === 'rejected').length;
+        const prevSignatureStr = JSON.stringify(
+          records.map(x => `${x.id}:${x.status}:${x.exitTime}:${Boolean(x.adminSig)}`)
+        );
 
         const res = await fetchSchoolStateFromCloud(code, true);
         if (res && res.data) {
           const newRecords = res.data.records || [];
           const newPendingCount = newRecords.filter(r => r.status === 'pending').length;
+          const newApprovedCount = newRecords.filter(r => r.status === 'approved').length;
+          const newRejectedCount = newRecords.filter(r => r.status === 'rejected').length;
+          const newSignatureStr = JSON.stringify(
+            newRecords.map(x => `${x.id}:${x.status}:${x.exitTime}:${Boolean(x.adminSig)}`)
+          );
 
-          const hasChanged =
-            newRecords.length !== prevTotalCount ||
-            newPendingCount !== prevPendingCount ||
-            JSON.stringify(newRecords.map(x => x.id + x.status)) !== JSON.stringify(records.map(x => x.id + x.status));
-
-          if (hasChanged) {
+          if (newSignatureStr !== prevSignatureStr) {
             records = newRecords;
             if (res.data.studentsDB && res.data.studentsDB.length > 0) {
               studentsDB = res.data.studentsDB;
@@ -2970,107 +2992,39 @@
             populateGrades();
             refreshAllViews();
 
-            if (newPendingCount > prevPendingCount) {
+            if (newApprovedCount > prevApprovedCount) {
               playNotificationSound();
-              showToast('وصل طلب استئذان جديد من الجوال الآن!');
+              const latestApproved = newRecords.find(r => r.status === 'approved');
+              showToast(`تم اعتماد خروج الطالب (${latestApproved ? latestApproved.studentName : ''}) من قبل الموظف الإداري!`);
+            } else if (newRejectedCount > prevRejectedCount) {
+              playNotificationSound();
+              showToast('تم تحديث حالة أحد الطلبات (مرفوض) من الموظف الإداري.');
+            } else if (newPendingCount > prevPendingCount) {
+              playNotificationSound();
+              showToast('وصل طلب استئذان جديد بانتظار الاعتماد!');
             }
           }
         }
       };
 
-      // Poll every 4 seconds automatically
-      liveSyncInterval = setInterval(syncNow, 4000);
-      // Also sync immediately when window gains focus or visibility
+      // Poll every 3 seconds for real-time updates
+      liveSyncInterval = setInterval(syncNow, 3000);
       window.addEventListener('focus', syncNow);
+      window.addEventListener('storage', (e) => {
+        const keys = getStorageKeys(currentSession.schoolCode);
+        if (e.key === keys.local && e.newValue) {
+          try {
+            const parsed = JSON.parse(e.newValue);
+            if (Array.isArray(parsed.records)) {
+              records = parsed.records;
+              refreshAllViews();
+            }
+          } catch (err) {}
+        }
+      });
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) syncNow();
       });
-    }
-
-    async function fetchSchoolStateFromCloud(code) {
-      const keys = getStorageKeys(code);
-      let localData = null;
-      try {
-        const localRaw = localStorage.getItem(keys.local);
-        if (localRaw) localData = JSON.parse(localRaw);
-      } catch (e) {}
-
-      // Fast 2.5s cloud check so mobile never hangs
-      try {
-        const res = await fetchWithTimeout(`${keys.ntfyGet}&t=${Date.now()}`, {
-          method: 'GET',
-          cache: 'no-store'
-        }, 2500);
-        if (res && res.ok) {
-          const rawLines = await res.text();
-          const lines = rawLines.trim().split('\n').filter(Boolean);
-          for (let i = lines.length - 1; i >= 0; i--) {
-            try {
-              const envelope = JSON.parse(lines[i]);
-              if (envelope && envelope.message && envelope.message.startsWith('{')) {
-                const data = JSON.parse(envelope.message);
-                if (data && typeof data === 'object' && data.settings) {
-                  localStorage.setItem(keys.local, JSON.stringify(data));
-                  return { data, source: 'cloud' };
-                }
-              }
-            } catch (parseErr) {}
-          }
-        }
-      } catch (e) {}
-
-      if (localData) {
-        return { data: localData, source: 'local' };
-      }
-      return { data: null, source: 'none' };
-    }
-
-    async function saveAllSchoolState() {
-      const code = currentSession.schoolCode || 'NAJRAN-101';
-      const keys = getStorageKeys(code);
-      const pill = document.getElementById('sync-status-pill');
-
-      const lightRecords = records.slice(0, 35).map(r => ({
-        ...r,
-        deputySig: '',
-        adminSig: '',
-        guardianSig: ''
-      }));
-
-      const fullPayload = {
-        records,
-        studentsDB,
-        excelLinkInfo,
-        settings,
-        updatedAt: Date.now()
-      };
-
-      const cloudPayload = {
-        records: lightRecords,
-        studentsDB: studentsDB.slice(0, 120),
-        excelLinkInfo,
-        settings,
-        updatedAt: Date.now()
-      };
-
-      try {
-        localStorage.setItem(keys.local, JSON.stringify(fullPayload));
-      } catch (e) {}
-
-      try {
-        const res = await fetchWithTimeout(keys.ntfyPost, {
-          method: 'POST',
-          body: JSON.stringify(cloudPayload)
-        }, 3500);
-        if (res && res.ok && pill) {
-          pill.style.borderColor = 'rgba(52, 211, 153, 0.7)';
-        }
-      } catch (e) {
-        if (pill) {
-          pill.style.borderColor = 'rgba(251, 191, 36, 0.7)';
-        }
-      }
-      refreshAllViews();
     }
 
     async function handleLogin(e) {
