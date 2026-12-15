@@ -1678,8 +1678,7 @@
 
   <script>
     const MINISTRY_LOGO = "https://imgg.io/images/2026/10/08/3a569384448cf40c2b220b57f6fb5653.png";
-    const CLOUD_TOPIC_PREFIX = "school_perm_sync_v13_";
-    const KVDB_BUCKET = "https://kvdb.io/A2x9KmPqR7vL9nW4tY8zB1/";
+    const CLOUD_TOPIC_PREFIX = "schperm_live_v15_";
     let currentSession = JSON.parse(sessionStorage.getItem('school_perm_session')) || {
       loggedIn: false,
       role: 'deputy',
@@ -1690,6 +1689,7 @@
     let selectedLoginRole = 'deputy';
     let isSyncingNow = false;
     let liveSyncInterval = null;
+    let liveEventSource = null;
     let lastLocalMutationAt = 0;
 
     const DEFAULT_STUDENTS = [
@@ -1717,12 +1717,14 @@
 
     function getStorageKeys(code) {
       const safeCode = (code || 'NAJRAN-101').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-      const topic = `${CLOUD_TOPIC_PREFIX}${safeCode.toLowerCase()}`;
+      const baseTopic = `${CLOUD_TOPIC_PREFIX}${safeCode.toLowerCase()}`;
       return {
         local: `school_perm_state_${safeCode}`,
-        postUrl: `https://ntfy.sh/${topic}`,
-        getUrl: `https://ntfy.sh/${topic}/json?poll=1&since=all`,
-        kvUrl: `${KVDB_BUCKET}sch_${safeCode.toLowerCase()}`
+        eventsPost: `https://ntfy.sh/${baseTopic}_ev`,
+        eventsGet: `https://ntfy.sh/${baseTopic}_ev/json?poll=1&since=all`,
+        eventsSse: `https://ntfy.sh/${baseTopic}_ev/sse?since=10m`,
+        metaPost: `https://ntfy.sh/${baseTopic}_mt`,
+        metaGet: `https://ntfy.sh/${baseTopic}_mt/json?poll=1&since=all`
       };
     }
 
@@ -1780,7 +1782,8 @@
           const oldTs = existing.updatedAt || existing.createdAt || 0;
           const newTs = r.updatedAt || r.createdAt || 0;
           if (newTs >= oldTs) {
-            map.set(r.id, { ...existing, ...r });
+            const preservedSig = r.guardianSig || existing.guardianSig || '';
+            map.set(r.id, { ...existing, ...r, guardianSig: preservedSig });
           }
         }
       });
@@ -1806,8 +1809,43 @@
       }
     }
 
+    function connectRealtimeSse(code) {
+      if (liveEventSource) {
+        try { liveEventSource.close(); } catch (e) {}
+        liveEventSource = null;
+      }
+      if (typeof EventSource === 'undefined') return;
+      const keys = getStorageKeys(code);
+      try {
+        liveEventSource = new EventSource(keys.eventsSse);
+        liveEventSource.onmessage = function(ev) {
+          try {
+            const wrapper = JSON.parse(ev.data);
+            const msg = wrapper && wrapper.message ? JSON.parse(wrapper.message) : wrapper;
+            if (!msg) return;
+            if (msg.rec && msg.rec.id) {
+              const prevLen = records.length;
+              const prevApp = records.filter(r => r.status === 'approved').length;
+              records = mergeRecordsSafely(records, [msg.rec]);
+              try {
+                localStorage.setItem(keys.local, JSON.stringify({
+                  records, studentsDB, excelLinkInfo, settings, updatedAt: Date.now()
+                }));
+              } catch (e) {}
+              refreshAllViews();
+              const newApp = records.filter(r => r.status === 'approved').length;
+              if (records.length > prevLen || newApp > prevApp) {
+                playNotificationBeep();
+                showToast(`تحديث فوري: ${msg.rec.studentName} (${msg.rec.status === 'approved' ? 'تم الاعتماد والخروج' : 'طلب جديد'})`);
+              }
+            }
+          } catch (e) {}
+        };
+      } catch (e) {}
+    }
+
     async function manualForceSync(silent = false) {
-      if (silent && Date.now() - lastLocalMutationAt < 5000) return;
+      if (silent && Date.now() - lastLocalMutationAt < 12000) return;
       const code = currentSession.schoolCode || settings.schoolCode || 'NAJRAN-101';
       const pill = document.getElementById('sync-status-pill');
       if (!silent && pill) {
@@ -1859,42 +1897,17 @@
       let mergedExcel = localData ? localData.excelLinkInfo : null;
       let gotCloud = false;
 
-      // 1. Primary Cloud Snapshot (kvdb.io - works reliably on mobile networks & Safari/Chrome)
-      try {
-        const kvRes = await fetchWithTimeout(`${keys.kvUrl}?t=${Date.now()}`, {
-          method: 'GET',
-          cache: 'no-store'
-        }, 4000);
-        if (kvRes && kvRes.ok) {
-          const kvJson = await kvRes.json();
-          if (kvJson && typeof kvJson === 'object') {
-            gotCloud = true;
-            if (Array.isArray(kvJson.records)) {
-              mergedRecords = mergeRecordsSafely(mergedRecords, kvJson.records);
-            }
-            if (Array.isArray(kvJson.studentsDB) && kvJson.studentsDB.length > 0) {
-              mergedStudents = kvJson.studentsDB;
-            }
-            if (kvJson.settings) {
-              mergedSettings = { ...mergedSettings, ...kvJson.settings };
-            }
-            if (kvJson.excelLinkInfo !== undefined) {
-              mergedExcel = kvJson.excelLinkInfo;
-            }
-          }
-        }
-      } catch (e) {}
-
-      // 2. Secondary Real-Time Stream (ntfy.sh)
+      // Real-Time Stream (ntfy.sh - reliable cross-device CORS-enabled JSON stream)
       try {
         const res = await fetchWithTimeout(`${keys.getUrl}&t=${Date.now()}`, {
           method: 'GET',
           cache: 'no-store'
-        }, 4000);
+        }, 4500);
 
         if (res && res.ok) {
           const msgs = parseRawPackets(await res.text());
           let streamRecords = [];
+          let sigMap = new Map();
           let streamStudents = [];
           let latestSettings = null;
           let latestExcelInfo = null;
@@ -1909,6 +1922,9 @@
             if (m.rec && m.rec.id) {
               streamRecords = mergeRecordsSafely(streamRecords, [m.rec]);
             }
+            if (m.sigFor && m.sigData) {
+              sigMap.set(m.sigFor, m.sigData);
+            }
             if (Array.isArray(m.recs) && m.recs.length > 0) {
               streamRecords = mergeRecordsSafely(streamRecords, m.recs);
             }
@@ -1919,6 +1935,12 @@
             }
             if (m.set) latestSettings = m.set;
             if (m.exInfo !== undefined) latestExcelInfo = m.exInfo;
+          });
+
+          streamRecords.forEach(r => {
+            if (sigMap.has(r.id)) {
+              r.guardianSig = sigMap.get(r.id);
+            }
           });
 
           if (msgs.length > 0) {
@@ -1998,18 +2020,23 @@
 
       let anyOk = false;
       try {
-        // 1. Push real-time event stream to ntfy.sh immediately so other devices update fast
         if (changedRecord) {
-          const lightRec = {
-            ...changedRecord,
-            guardianSig: compressSignatureForCloud(changedRecord.guardianSig)
-          };
+          // 1. Send tiny lightweight status packet first (< 400 bytes) so it arrives instantly
+          const { guardianSig, ...coreRec } = changedRecord;
           const ok = await postCloudChunk(keys.postUrl, {
-            rec: lightRec,
-            set: settings,
+            rec: coreRec,
             ts: nowTs
           });
           if (ok) anyOk = true;
+
+          // 2. Send signature separately so size limits never block the approval status
+          if (guardianSig) {
+            await postCloudChunk(keys.postUrl, {
+              sigFor: changedRecord.id,
+              sigData: compressSignatureForCloud(guardianSig),
+              ts: nowTs
+            });
+          }
         } else {
           const metaOk = await postCloudChunk(keys.postUrl, {
             set: settings,
@@ -2020,12 +2047,16 @@
           if (metaOk) anyOk = true;
 
           for (let i = 0; i < records.length; i++) {
-            const lightRec = {
-              ...records[i],
-              guardianSig: compressSignatureForCloud(records[i].guardianSig)
-            };
-            const ok = await postCloudChunk(keys.postUrl, { rec: lightRec, ts: nowTs });
+            const { guardianSig, ...coreRec } = records[i];
+            const ok = await postCloudChunk(keys.postUrl, { rec: coreRec, ts: nowTs });
             if (ok) anyOk = true;
+            if (guardianSig) {
+              await postCloudChunk(keys.postUrl, {
+                sigFor: records[i].id,
+                sigData: compressSignatureForCloud(guardianSig),
+                ts: nowTs
+              });
+            }
           }
 
           if (studentsDB.length > 0 && studentsDB.length <= 400) {
@@ -2036,16 +2067,102 @@
           }
         }
 
-        // 2. Save full state snapshot to primary KVDB cloud store
-        const fullSnapshot = {
-          records: records.slice(0, 150),
+        if (pill) {
+          if (anyOk) {
+            pill.style.borderColor = 'rgba(52, 211, 153, 0.95)';
+            pill.innerHTML = `<i class="fa-solid fa-cloud-check"></i> <span>${code} (متزامن)</span>`;
+          } else {
+            pill.style.borderColor = 'rgba(251, 191, 36, 0.9)';
+            pill.innerHTML = `<i class="fa-solid fa-rotate"></i> <span>${code} (محلي)</span>`;
+          }
+        }
+      } catch (e) {
+        if (pill) {
+          pill.style.borderColor = 'rgba(251, 191, 36, 0.9)';
+          pill.innerHTML = `<i class="fa-solid fa-rotate"></i> <span>${code}</span>`;
+        }
+      } finally {
+        isSyncingNow = false;
+      }
+    }
+
+    async function saveAllSchoolState(changedRecord = null, extraMeta = {}) {
+      lastLocalMutationAt = Date.now();
+      if (isSyncingNow && !changedRecord) return;
+      isSyncingNow = true;
+
+      const code = currentSession.schoolCode || settings.schoolCode || 'NAJRAN-101';
+      const keys = getStorageKeys(code);
+      const pill = document.getElementById('sync-status-pill');
+      const nowTs = Date.now();
+
+      try {
+        localStorage.setItem(keys.local, JSON.stringify({
+          records,
           studentsDB,
           excelLinkInfo,
           settings,
           updatedAt: nowTs
-        };
-        const kvOk = await postCloudChunk(keys.kvUrl, fullSnapshot);
-        if (kvOk) anyOk = true;
+        }));
+      } catch (e) {}
+
+      refreshAllViews();
+      if (pill) {
+        pill.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>جاري المزامنة...</span>`;
+      }
+
+      let anyOk = false;
+      try {
+        if (changedRecord) {
+          // Send ultra-lightweight record (< 700 bytes) first so mobile/laptop receives it instantly
+          const ultraLightRec = { ...changedRecord, guardianSig: '' };
+          const ok = await postCloudChunk(keys.eventsPost, {
+            rec: ultraLightRec,
+            ts: nowTs
+          });
+          if (ok) anyOk = true;
+
+          // Send compact signature separately so size limit is never exceeded
+          if (changedRecord.guardianSig && changedRecord.guardianSig.length < 3500) {
+            await postCloudChunk(keys.eventsPost, {
+              sigFor: changedRecord.id,
+              sigData: changedRecord.guardianSig,
+              ts: nowTs
+            });
+          }
+        } else {
+          // Full sync: push metadata to meta channel and all records to events channel
+          const metaOk = await postCloudChunk(keys.metaPost, {
+            set: settings,
+            exInfo: excelLinkInfo,
+            ts: nowTs
+          });
+          if (metaOk) anyOk = true;
+
+          if (extraMeta.clearedAt) {
+            await postCloudChunk(keys.eventsPost, { clearedAt: extraMeta.clearedAt, ts: nowTs });
+          }
+
+          for (let i = 0; i < records.length; i++) {
+            const ultraLightRec = { ...records[i], guardianSig: '' };
+            const ok = await postCloudChunk(keys.eventsPost, { rec: ultraLightRec, ts: nowTs });
+            if (ok) anyOk = true;
+            if (records[i].guardianSig && records[i].guardianSig.length < 3500) {
+              await postCloudChunk(keys.eventsPost, {
+                sigFor: records[i].id,
+                sigData: records[i].guardianSig,
+                ts: nowTs
+              });
+            }
+          }
+
+          if (studentsDB.length > 0 && studentsDB.length <= 450) {
+            for (let i = 0; i < studentsDB.length; i += 10) {
+              const sBatch = studentsDB.slice(i, i + 10);
+              await postCloudChunk(keys.metaPost, { studs: sBatch, ts: nowTs });
+            }
+          }
+        }
 
         if (pill) {
           if (anyOk) {
@@ -2246,6 +2363,10 @@
 
     function logoutUser() {
       if (liveSyncInterval) clearInterval(liveSyncInterval);
+      if (liveEventSource) {
+        try { liveEventSource.close(); } catch (e) {}
+        liveEventSource = null;
+      }
       currentSession.loggedIn = false;
       sessionStorage.removeItem('school_perm_session');
       document.getElementById('login-overlay').classList.remove('hidden');
@@ -2514,13 +2635,13 @@
       const st = sigState[key];
       if (!st || !st.hasStrokes || !st.canvas) return '';
       const off = document.createElement('canvas');
-      off.width = 160;
-      off.height = 48;
+      off.width = 130;
+      off.height = 40;
       const octx = off.getContext('2d');
       octx.fillStyle = '#ffffff';
       octx.fillRect(0, 0, off.width, off.height);
       octx.drawImage(st.canvas, 0, 0, off.width, off.height);
-      return off.toDataURL('image/jpeg', 0.65);
+      return off.toDataURL('image/jpeg', 0.5);
     }
 
     /* =========================================================
@@ -2608,10 +2729,28 @@
       rec.adminName = (currentSession.role === 'admin' && currentSession.userName) ? currentSession.userName : settings.adminName;
       rec.guardianSig = getCompactSignatureDataUrl('guardian');
       rec.updatedAt = Date.now();
+      lastLocalMutationAt = Date.now();
 
       const approvedId = rec.id;
       closeApprovalSigModal();
-      refreshAllViews();
+
+      // Immediately update localStorage & UI lists before opening print preview
+      const code = currentSession.schoolCode || settings.schoolCode || 'NAJRAN-101';
+      const keys = getStorageKeys(code);
+      try {
+        localStorage.setItem(keys.local, JSON.stringify({
+          records,
+          studentsDB,
+          excelLinkInfo,
+          settings,
+          updatedAt: Date.now()
+        }));
+      } catch (e) {}
+
+      renderAdminCards();
+      renderDeputyList();
+      renderReports();
+
       saveAllSchoolState(rec);
       playNotificationBeep();
       showToast(`تم اعتماد خروج الطالب (${rec.studentName}) وإضافته للطلبات المعتمدة مباشرة!`);
