@@ -1639,7 +1639,10 @@
             <i class="fa-solid fa-paper-plane"></i> إرسال الرموز السرية إلى بريدي
           </button>
           <button type="button" class="btn btn-primary btn-sm" onclick="copyMobileQuickLink()">
-            <i class="fa-solid fa-mobile-screen-button"></i> نسخ رابط الدخول السريع للجوال
+            <i class="fa-solid fa-copy"></i> نسخ رابط الجوال المزامَن
+          </button>
+          <button type="button" class="btn btn-success btn-sm" onclick="shareMobileWhatsAppLink()">
+            <i class="fa-brands fa-whatsapp"></i> إرسال رابط الجوال عبر واتساب
           </button>
         </div>
       </div>
@@ -2327,7 +2330,7 @@
       const keys = getStorageKeys(code);
       let localBlobId = localStorage.getItem(keys.blobIdMap) || '';
       try {
-        const res = await fetchWithTimeout(`${keys.pointerGet}&t=${Date.now()}`, { method: 'GET', cache: 'no-store' }, 4000);
+        const res = await fetchWithTimeout(`${keys.pointerGet}&t=${Date.now()}`, { method: 'GET', cache: 'no-store' }, 4500);
         if (res && res.ok) {
           const msgs = parseNtfyStream(await res.text());
           for (let i = msgs.length - 1; i >= 0; i--) {
@@ -2355,20 +2358,18 @@
         const { blobId, ptrMsgs } = await resolveCloudBlobId(code);
         let cloudDoc = null;
 
-        // 1. Fetch full persistent JSON database from jsonblob.com if blobId exists
         if (blobId) {
           const blobRes = await fetchWithTimeout(`${keys.jsonBlobBase}/${blobId}?t=${Date.now()}`, {
             method: 'GET',
             headers: { 'Accept': 'application/json' },
             cache: 'no-store'
-          }, silent ? 4500 : 4000).catch(() => null);
+          }, silent ? 5000 : 4500).catch(() => null);
 
           if (blobRes && blobRes.ok) {
             cloudDoc = await blobRes.json();
           }
         }
 
-        // 2. Also collect any instant delta records sent over pointer channel
         let deltaRecords = [];
         let latestPtrSettings = null;
         ptrMsgs.forEach(m => {
@@ -2447,16 +2448,14 @@
       }
 
       try {
-        // Step 1: Discover existing shared Blob ID across devices so Laptop & Mobile write to the EXACT SAME JSON file!
         let { blobId } = await resolveCloudBlobId(code);
         let blobSavedOk = false;
 
         if (blobId) {
-          // Pull latest before writing so we never overwrite a record added by the other device
           const existingRes = await fetchWithTimeout(`${keys.jsonBlobBase}/${blobId}?t=${nowTs}`, {
             method: 'GET',
             headers: { 'Accept': 'application/json' }
-          }, 3500).catch(() => null);
+          }, 4000).catch(() => null);
 
           if (existingRes && existingRes.ok) {
             const remoteDoc = await existingRes.json();
@@ -2474,13 +2473,12 @@
               'Accept': 'application/json'
             },
             body: JSON.stringify(fullPayload)
-          }, 5500).catch(() => null);
+          }, 6000).catch(() => null);
 
           if (putRes && putRes.ok) blobSavedOk = true;
         }
 
         if (!blobSavedOk) {
-          // Create a new persistent JSONBlob document and broadcast its ID on the pointer channel
           const postRes = await fetchWithTimeout(keys.jsonBlobBase, {
             method: 'POST',
             headers: {
@@ -2488,7 +2486,7 @@
               'Accept': 'application/json'
             },
             body: JSON.stringify(fullPayload)
-          }, 5500).catch(() => null);
+          }, 6000).catch(() => null);
 
           if (postRes && (postRes.ok || postRes.status === 201)) {
             const loc = postRes.headers.get('Location') || postRes.headers.get('X-jsonblob') || '';
@@ -2501,7 +2499,14 @@
           }
         }
 
-        // Step 2: Broadcast pointer + lightweight delta record on ntfy channel so mobile discovers the exact Blob ID immediately
+        // Send pointer + up to 15 compact records so mobile always sees laptop data even if jsonblob is blocked
+        const compactList = records.slice(0, 15).map(r => ({
+          ...r,
+          deputySig: '',
+          adminSig: '',
+          guardianSig: ''
+        }));
+
         const pointerBody = JSON.stringify({
           blobId: blobId || '',
           settings,
@@ -2511,6 +2516,7 @@
             adminSig: '',
             guardianSig: ''
           } : null,
+          recentRecords: compactList,
           updatedAt: nowTs
         });
 
@@ -2518,7 +2524,7 @@
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
           body: pointerBody
-        }, 4000).catch(() => null);
+        }, 4500).catch(() => null);
 
         const anyOk = blobSavedOk || (ptrRes && ptrRes.ok);
         if (pill) {
@@ -2606,7 +2612,7 @@
       const btn = document.getElementById('login-submit-btn');
 
       if (!codeInput) {
-        alert('يرجى إدخال رمز المدرسة الخاص.');
+        showToast('يرجى إدخال رمز المدرسة الخاص.');
         return;
       }
 
@@ -2616,7 +2622,7 @@
       const cloudRes = await fetchSchoolStateFromCloud(codeInput, false);
       if (cloudRes && cloudRes.data) {
         if (cloudRes.data.settings) settings = { ...settings, ...cloudRes.data.settings };
-        if (Array.isArray(cloudRes.data.records)) records = cloudRes.data.records;
+        if (Array.isArray(cloudRes.data.records)) records = mergeRecordsSafely(records, cloudRes.data.records);
         if (Array.isArray(cloudRes.data.studentsDB) && cloudRes.data.studentsDB.length > 0) studentsDB = cloudRes.data.studentsDB;
         if (cloudRes.data.excelLinkInfo) excelLinkInfo = cloudRes.data.excelLinkInfo;
       }
@@ -2629,7 +2635,7 @@
         : normalizeDigits(settings.adminPin || '2222');
 
       if (pinInput !== expectedPin) {
-        alert('رمز الدخول السري (PIN) غير صحيح! تأكد من الرمز أو استخدم خيار الاستعادة.');
+        showToast('رمز الدخول السري (PIN) غير صحيح! تأكد من الرمز أو استخدم خيار الاستعادة.');
         return;
       }
 
@@ -2724,6 +2730,7 @@
       const roleParam = params.get('role');
       const dPin = params.get('dp');
       const aPin = params.get('ap');
+      const bidParam = params.get('bid');
 
       if (codeParam) {
         const cleanCode = codeParam.trim().toUpperCase();
@@ -2732,6 +2739,9 @@
         if (dPin) settings.deputyPin = dPin;
         if (aPin) settings.adminPin = aPin;
         const keys = getStorageKeys(cleanCode);
+        if (bidParam) {
+          localStorage.setItem(keys.blobIdMap, bidParam.trim());
+        }
         localStorage.setItem(keys.local, JSON.stringify({ records, studentsDB, excelLinkInfo, settings, updatedAt: Date.now() }));
       }
       if (roleParam === 'admin' || roleParam === 'deputy') {
@@ -2739,16 +2749,29 @@
       }
     }
 
-    function copyMobileQuickLink() {
+    async function buildSyncedMobileUrl() {
+      await saveAllSchoolState();
+      const keys = getStorageKeys(settings.schoolCode);
+      const blobId = localStorage.getItem(keys.blobIdMap) || '';
       const baseUrl = window.location.href.split('?')[0];
-      const url = `${baseUrl}?school=${encodeURIComponent(settings.schoolCode)}&role=admin&dp=${encodeURIComponent(settings.deputyPin)}&ap=${encodeURIComponent(settings.adminPin)}`;
+      return `${baseUrl}?school=${encodeURIComponent(settings.schoolCode)}&role=admin&dp=${encodeURIComponent(settings.deputyPin)}&ap=${encodeURIComponent(settings.adminPin)}${blobId ? `&bid=${encodeURIComponent(blobId)}` : ''}`;
+    }
+
+    async function copyMobileQuickLink() {
+      const url = await buildSyncedMobileUrl();
       const tempInput = document.createElement('input');
       tempInput.value = url;
       document.body.appendChild(tempInput);
       tempInput.select();
       document.execCommand('copy');
       document.body.removeChild(tempInput);
-      showToast('تم نسخ رابط الدخول السريع للجوال، أرسله عبر الواتساب');
+      showToast('تم نسخ رابط الجوال المزامَن مع قاعدة البيانات');
+    }
+
+    async function shareMobileWhatsAppLink() {
+      const url = await buildSyncedMobileUrl();
+      const msg = `رابط بوابة استئذان الطلاب (${settings.schoolName}) - رمز المدرسة: ${settings.schoolCode}\n${url}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
     }
 
     /* =========================================================
