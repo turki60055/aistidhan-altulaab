@@ -867,798 +867,6 @@
       padding: 1.2rem 1.35rem;
     }
 
-    /* =========================================================
-       LOGIN GATEWAY OVERLAY
-       ========================================================= */
-    .login-overlay {
-      position: fixed;
-      inset: 0;
-      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #0f766e 100%);
-      z-index: 9999;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0.75rem;
-      overflow-y: auto;
-    }
-
-    .login-overlay.hidden {
-      display: none !important;
-    }
-
-    .login-card {
-      background: #ffffff;
-      width: 100%;
-      max-width: 420px;
-      border-radius: 16px;
-      padding: 1.15rem 1.35rem;
-      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
-      border-top: 5px solid #0f766e;
-      animation: fadeIn 0.3s ease;
-      margin: auto;
-    }
-
-    .login-header {
-      text-align: center;
-      margin-bottom: 0.75rem;
-    }
-
-    .login-header img {
-      height: 44px;
-      margin-bottom: 0.3rem;
-    }
-
-    .login-header h2 {
-      font-size: 1.1rem;
-      font-weight: 900;
-      color: #0f172a;
-      line-height: 1.3;
-    }
-
-    .login-header p {
-      font-size: 0.78rem;
-      color: #475569;
-      font-weight: 600;
-    }
-
-    .role-select-cards {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.6rem;
-      margin-bottom: 0.75rem;
-    }
-
-    .role-choice {
-      border: 2px solid #cbd5e1;
-      border-radius: 10px;
-      padding: 0.55rem 0.5rem;
-      text-align: center;
-      cursor: pointer;
-      transition: all 0.2s;
-      background: #f8fafc;
-    }
-
-    .role-choice i {
-      font-size: 1.2rem;
-      display: block;
-      margin-bottom: 0.2rem;
-      color: #475569;
-    }
-
-    .role-choice span {
-      display: block;
-      font-size: 0.86rem;
-      font-weight: 800;
-    }
-
-    .role-choice small {
-      display: block;
-      font-size: 0.7rem;
-      color: #64748b;
-      font-weight: 600;
-      line-height: 1.25;
-    }
-
-    .role-choice.active {
-      border-color: #1e3a8a;
-      background: #eff6ff;
-      color: #1e3a8a;
-      box-shadow: 0 4px 12px rgba(30, 58, 138, 0.14);
-    }
-
-    .role-choice.active i {
-      color: #1e3a8a;
-    }
-
-    .login-card .form-group {
-      gap: 0.2rem;
-      margin-bottom: 0.55rem;
-    }
-
-    .login-card .form-group label {
-      font-size: 0.8rem;
-    }
-
-    .login-card input {
-      padding: 0.46rem 0.7rem;
-      font-size: 0.86rem;
-    }
-
-    .login-card .btn-block {
-      padding: 0.58rem;
-      font-size: 0.9rem;
-      margin-top: 0.35rem;
-    }
-
-    .login-hint-box {
-      background: #f0fdf4;
-      border: 1px solid #bbf7d0;
-      border-radius: 8px;
-      padding: 0.5rem 0.7rem;
-      font-size: 0.73rem;
-      color: #166534;
-      margin-top: 0.6rem;
-      font-weight: 600;
-      line-height: 1.45;
-    }
-
-    .forgot-pin-link {
-      display: inline-block;
-      margin-top: 0.4rem;
-      font-size: 0.76rem;
-      color: #1e3a8a;
-      font-weight: 800;
-      cursor: pointer;
-      text-decoration: underline;
-      background: none;
-      border: none;
-    }
-
-    .recovery-box {
-      display: none;
-      margin-top: 0.55rem;
-      padding: 0.65rem;
-      background: #eff6ff;
-      border: 1.5px solid #93c5fd;
-      border-radius: 9px;
-      font-size: 0.78rem;
-    }
-
-    .recovery-box.open {
-      display: block;
-    }
-
-    /* Navbar */
-    .navbar {
-      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
-      color: #fff;
-      padding: 0.8rem 1.75rem;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 0.85rem;
-      box-shadow: 0 4px 14px rgba(0,0,0,0.14);
-      position: sticky;
-      top: 0;
-      z-index: 100;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-    }
-
-    .brand-icon {
-      width: 44px;
-      height: 44px;
-      background: #ffffff;
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 4px;
-      overflow: hidden;
-    }
-
-    .brand-icon img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
-
-    .brand h1 { font-size: 1.15rem; font-weight: 900; }
-    .brand span { font-size: 0.78rem; color: #cbd5e1; font-weight: 500; }
-
-    .role-switcher {
-      display: flex;
-      background: rgba(255,255,255,0.12);
-      padding: 0.35rem;
-      border-radius: 11px;
-      gap: 0.35rem;
-      flex-wrap: wrap;
-    }
-
-    .role-btn {
-      background: transparent;
-      border: none;
-      color: #e2e8f0;
-      padding: 0.52rem 1rem;
-      border-radius: 8px;
-      cursor: pointer;
-      font-size: 0.88rem;
-      font-weight: 800;
-      display: flex;
-      align-items: center;
-      gap: 0.45rem;
-      transition: all 0.2s;
-    }
-
-    .role-btn:hover { background: rgba(255,255,255,0.14); }
-    .role-btn.active { background: #ffffff; color: var(--primary); box-shadow: 0 2px 8px rgba(0,0,0,0.16); }
-    .role-btn.hidden-role { display: none !important; }
-
-    .badge-count {
-      background: #dc2626;
-      color: #fff;
-      font-size: 0.75rem;
-      padding: 0.08rem 0.5rem;
-      border-radius: 999px;
-      font-weight: 800;
-    }
-
-    .badge-count.pulse { animation: pulse 1.5s infinite; }
-    @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.16); } }
-
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 0.55rem;
-      flex-wrap: wrap;
-    }
-
-    .sync-pill {
-      background: rgba(16, 185, 129, 0.2);
-      border: 1px solid rgba(52, 211, 153, 0.45);
-      color: #a7f3d0;
-      padding: 0.35rem 0.7rem;
-      border-radius: 8px;
-      font-size: 0.76rem;
-      display: flex;
-      align-items: center;
-      gap: 0.35rem;
-    }
-
-    .btn-settings-nav {
-      background: rgba(255,255,255,0.16);
-      color: #fff;
-      border: 1px solid rgba(255,255,255,0.28);
-      padding: 0.48rem 0.85rem;
-      border-radius: 8px;
-      font-size: 0.84rem;
-      font-weight: 800;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      transition: 0.2s;
-    }
-
-    .btn-settings-nav:hover { background: rgba(255,255,255,0.26); }
-
-    .btn-logout-nav {
-      background: rgba(220, 38, 38, 0.25);
-      color: #fecaca;
-      border: 1px solid rgba(248, 113, 113, 0.4);
-      padding: 0.48rem 0.8rem;
-      border-radius: 8px;
-      font-size: 0.82rem;
-      font-weight: 800;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-    }
-
-    .btn-logout-nav:hover { background: rgba(220, 38, 38, 0.45); color: #fff; }
-
-    .live-clock {
-      background: rgba(0,0,0,0.28);
-      padding: 0.45rem 0.8rem;
-      border-radius: 8px;
-      font-size: 0.9rem;
-      font-weight: 800;
-      direction: ltr;
-    }
-
-    /* Container & Layout */
-    .container {
-      max-width: 1380px;
-      margin: 1.5rem auto;
-      padding: 0 1rem;
-    }
-
-    .tab-content { display: none; }
-    .tab-content.active { display: block; animation: fadeIn 0.22s ease; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1.2fr 0.8fr;
-      gap: 1.35rem;
-      align-items: start;
-    }
-
-    @media (max-width: 960px) {
-      .grid-2 { grid-template-columns: 1fr; }
-    }
-
-    .card {
-      background: var(--surface);
-      border-radius: var(--radius);
-      padding: 1.35rem;
-      box-shadow: var(--shadow);
-      border: 1px solid var(--border);
-    }
-
-    .card-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 1.1rem;
-      padding-bottom: 0.75rem;
-      border-bottom: 1.5px solid #e2e8f0;
-      gap: 0.65rem;
-    }
-
-    .card-header.wrap { flex-wrap: wrap; }
-    .card-header h2 { font-size: 1.1rem; font-weight: 900; display: flex; align-items: center; gap: 0.5rem; color: #0f172a; }
-
-    .hint { font-size: 0.82rem; color: var(--muted); font-weight: 500; }
-    .mb-2 { margin-bottom: 0.65rem; }
-    .text-success { color: var(--success); }
-
-    .pill {
-      background: #dbeafe;
-      color: #1e40af;
-      padding: 0.25rem 0.8rem;
-      border-radius: 999px;
-      font-size: 0.82rem;
-      font-weight: 800;
-    }
-
-    /* Filter Box inside Deputy Form */
-    .filter-box {
-      background: #f0f9ff;
-      border: 1.5px solid #bae6fd;
-      border-radius: 10px;
-      padding: 1rem;
-      margin-bottom: 1.1rem;
-    }
-
-    .filter-box-title {
-      font-size: 0.88rem;
-      color: #0369a1;
-      font-weight: 900;
-      margin-bottom: 0.7rem;
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-    }
-
-    .form-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.95rem;
-      margin-bottom: 0.9rem;
-    }
-
-    @media (max-width: 600px) {
-      .form-row { grid-template-columns: 1fr; }
-    }
-
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
-    }
-
-    .form-group label {
-      font-size: 0.86rem;
-      font-weight: 800;
-      color: #1e293b;
-    }
-
-    input, select {
-      padding: 0.62rem 0.85rem;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 8px;
-      font-size: 0.92rem;
-      font-weight: 700;
-      outline: none;
-      background: #fff;
-      color: #0f172a;
-      transition: border-color 0.2s, box-shadow 0.2s;
-      width: 100%;
-    }
-
-    input:focus, select:focus {
-      border-color: var(--primary-light);
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
-    }
-
-    /* Buttons */
-    .btn {
-      padding: 0.62rem 1.15rem;
-      border: none;
-      border-radius: 8px;
-      font-size: 0.9rem;
-      font-weight: 800;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.45rem;
-      transition: all 0.2s;
-    }
-
-    .btn-primary { background: var(--primary-light); color: #fff; }
-    .btn-primary:hover { background: var(--primary); }
-    .btn-success { background: var(--success); color: #fff; }
-    .btn-success:hover { background: #166534; }
-    .btn-danger { background: var(--danger); color: #fff; }
-    .btn-danger:hover { background: #991b1b; }
-    .btn-secondary { background: #64748b; color: #fff; }
-    .btn-secondary:hover { background: #475569; }
-    .btn-outline { background: #fff; border: 1.5px solid #cbd5e1; color: var(--text); }
-    .btn-outline:hover { background: #f8fafc; }
-    .btn-block { width: 100%; margin-top: 0.5rem; padding: 0.78rem; font-size: 0.98rem; }
-    .btn-sm { padding: 0.42rem 0.78rem; font-size: 0.82rem; }
-
-    /* Request List */
-    .request-list {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-      max-height: 580px;
-      overflow-y: auto;
-    }
-
-    .req-item {
-      border: 1.5px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 0.85rem;
-      background: #f8fafc;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 0.65rem;
-    }
-
-    .req-item h4 { font-size: 0.96rem; font-weight: 900; color: #0f172a; }
-    .req-item p { font-size: 0.82rem; color: var(--muted); font-weight: 600; margin-top: 0.15rem; }
-
-    .status-badge {
-      padding: 0.24rem 0.7rem;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 800;
-      white-space: nowrap;
-    }
-    .status-pending { background: #fef3c7; color: #b45309; }
-    .status-approved { background: #dcfce7; color: #15803d; }
-    .status-rejected { background: #fee2e2; color: #b91c1c; }
-
-    /* Admin Tab */
-    .admin-banner {
-      background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
-      color: #fff;
-      padding: 1.25rem 1.6rem;
-      border-radius: var(--radius);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 1rem;
-      margin-bottom: 1.35rem;
-      box-shadow: var(--shadow);
-    }
-
-    .admin-banner h2 { font-size: 1.18rem; font-weight: 900; }
-    .admin-banner p { font-weight: 600; font-size: 0.9rem; opacity: 0.95; }
-
-    .admin-quick-stats { display: flex; gap: 0.85rem; }
-    .mini-stat {
-      background: rgba(255,255,255,0.16);
-      padding: 0.55rem 1.1rem;
-      border-radius: 10px;
-      text-align: center;
-    }
-    .mini-stat span { display: block; font-size: 1.4rem; font-weight: 900; }
-    .mini-stat small { font-size: 0.78rem; font-weight: 700; }
-
-    .section-title { font-size: 1.05rem; font-weight: 900; margin-bottom: 0.9rem; color: #1e293b; }
-    .mt-4 { margin-top: 1.85rem; }
-
-    .cards-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-      gap: 1.1rem;
-    }
-
-    .admin-card {
-      background: #fff;
-      border-radius: var(--radius);
-      padding: 1.15rem;
-      border: 1px solid var(--border);
-      box-shadow: var(--shadow);
-      border-right: 5px solid #d97706;
-    }
-    .admin-card.approved { border-right-color: var(--success); }
-    .admin-card.rejected { border-right-color: var(--danger); }
-
-    .admin-card-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      margin-bottom: 0.7rem;
-    }
-    .admin-card-top h4 { font-size: 1.02rem; font-weight: 900; }
-
-    .admin-card-details {
-      font-size: 0.86rem;
-      color: #334155;
-      display: grid;
-      gap: 0.35rem;
-      margin-bottom: 0.9rem;
-      background: #f8fafc;
-      padding: 0.7rem;
-      border-radius: 8px;
-      font-weight: 600;
-    }
-
-    .admin-card-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-
-    /* Reports & Stats */
-    .stats-row {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 1rem;
-      margin-bottom: 1.35rem;
-    }
-
-    .stat-card {
-      background: #fff;
-      padding: 1.15rem;
-      border-radius: var(--radius);
-      display: flex;
-      align-items: center;
-      gap: 0.9rem;
-      box-shadow: var(--shadow);
-      border: 1px solid var(--border);
-    }
-
-    .stat-icon {
-      width: 48px;
-      height: 48px;
-      border-radius: 11px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.35rem;
-    }
-    .stat-icon.blue { background: #dbeafe; color: #1d4ed8; }
-    .stat-icon.green { background: #dcfce7; color: #15803d; }
-    .stat-icon.amber { background: #fef3c7; color: #b45309; }
-    .stat-icon.red { background: #fee2e2; color: #b91c1c; }
-
-    .stat-card h3 { font-size: 1.55rem; font-weight: 900; }
-    .stat-card p { font-size: 0.84rem; color: var(--muted); font-weight: 700; }
-
-    .toolbar { display: flex; gap: 0.55rem; flex-wrap: wrap; }
-    .toolbar input, .toolbar select { width: auto; min-width: 155px; }
-    .table-responsive { overflow-x: auto; }
-
-    .data-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.86rem;
-    }
-    .data-table th, .data-table td {
-      padding: 0.7rem 0.75rem;
-      text-align: center;
-      border-bottom: 1px solid #e2e8f0;
-      font-weight: 700;
-    }
-    .data-table th { background: #f8fafc; font-weight: 900; color: #1e293b; }
-    .data-table tr:hover { background: #f8fafc; }
-
-    /* Modals */
-    .modal {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.68);
-      z-index: 200;
-      align-items: center;
-      justify-content: center;
-      padding: 0.85rem;
-      overflow-y: auto;
-    }
-    .modal.open { display: flex; }
-
-    .modal-content {
-      background: #fff;
-      border-radius: var(--radius);
-      width: 96%;
-      max-width: 720px;
-      padding: 1.35rem;
-      box-shadow: 0 22px 45px rgba(0,0,0,0.24);
-      max-height: 92vh;
-      overflow-y: auto;
-      overflow-x: hidden;
-    }
-
-    .modal-content.wide-report-modal {
-      max-width: 1080px;
-    }
-
-    .report-modal-box { max-width: 1080px; }
-
-    .permit-preview-wrapper {
-      background: #e2e8f0;
-      padding: 1.15rem;
-      border-radius: 10px;
-      border: 1px solid #cbd5e1;
-      overflow-x: auto;
-    }
-
-    .report-modal-box { max-width: 920px; }
-
-    .permit-preview-wrapper {
-      background: #f1f5f9;
-      padding: 0.85rem;
-      border-radius: 10px;
-      border: 1px solid #cbd5e1;
-    }
-
-    .settings-modal-box { max-width: 680px; }
-
-    .settings-section {
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 1rem;
-      margin-bottom: 1rem;
-      background: #fafafa;
-    }
-
-    .settings-section h4 {
-      font-size: 0.96rem;
-      font-weight: 900;
-      margin-bottom: 0.7rem;
-      color: var(--primary);
-      display: flex;
-      align-items: center;
-      gap: 0.45rem;
-    }
-
-    .excel-box {
-      background: #f0fdf4;
-      border-color: #bbf7d0;
-    }
-
-    .excel-actions {
-      display: flex;
-      gap: 0.65rem;
-      flex-wrap: wrap;
-      margin-bottom: 0.75rem;
-    }
-
-    .db-status-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      font-size: 0.84rem;
-      padding-top: 0.6rem;
-      border-top: 1px dashed #86efac;
-    }
-
-    .modal-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-bottom: 1.5px solid #e2e8f0;
-      padding-bottom: 0.65rem;
-      margin-bottom: 0.9rem;
-    }
-    .modal-header h3 { font-size: 1.04rem; font-weight: 900; display: flex; align-items: center; gap: 0.45rem; }
-
-    .close-btn {
-      background: none;
-      border: none;
-      font-size: 1.65rem;
-      cursor: pointer;
-      color: var(--muted);
-      line-height: 1;
-    }
-
-    .modal-footer {
-      display: flex;
-      justify-content: flex-end;
-      gap: 0.55rem;
-      margin-top: 1rem;
-      padding-top: 0.75rem;
-      border-top: 1px solid #e2e8f0;
-    }
-
-    .flex-gap { display: flex; gap: 0.55rem; flex-wrap: wrap; }
-
-    /* Toast */
-    .toast-container {
-      position: fixed;
-      bottom: 1.25rem;
-      left: 1.25rem;
-      z-index: 300;
-      display: flex;
-      flex-direction: column;
-      gap: 0.55rem;
-    }
-    .toast {
-      background: #0f172a;
-      color: #fff;
-      padding: 0.8rem 1.2rem;
-      border-radius: 10px;
-      box-shadow: 0 8px 20px rgba(0,0,0,0.22);
-      font-size: 0.88rem;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      gap: 0.55rem;
-      border-right: 4px solid #38bdf8;
-    }
-
-    /* =========================================================
-       OFFICIAL ORNAMENTAL DOUBLE FRAME & UNIFIED HEADER (PERMIT & STATS)
-       ========================================================= */
-    .official-doc-frame {
-      position: relative;
-      background: #ffffff;
-      border: 3px double #0f766e;
-      outline: 1.5px solid #1e3a8a;
-      outline-offset: -7px;
-      border-radius: 8px;
-      padding: 1.25rem 1.4rem;
-      color: #0f172a;
-      margin: 0 auto;
-      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
-      box-sizing: border-box;
-      width: 100%;
-    }
-
-    .official-doc-frame.compact-permit {
-      max-width: 660px;
-      padding: 1.1rem 1.25rem;
-    }
-
-    .official-doc-frame.full-report {
-      max-width: 100%;
-      width: 100%;
-      padding: 1.35rem 1.5rem;
-    }
-
-    .official-doc-frame.compact-permit {
-      max-width: 158mm;
-      padding: 0.9rem 1.05rem;
-    }
-
-    .official-doc-frame.full-report {
-      max-width: 100%;
-      padding: 1.25rem 1.45rem;
-    }
-
     .corner-ornament {
       position: absolute;
       width: 16px;
@@ -2470,13 +1678,13 @@
       <div class="settings-section">
         <h4><i class="fa-solid fa-database"></i> إدارة سجل الاستئذان</h4>
         <div class="flex-gap">
-          <button type="button" class="btn btn-danger btn-sm" onclick="clearAllRecords()">مسح سجل الاستئذان فقط</button>
+          <button type="button" id="btn-clear-records" class="btn btn-danger btn-sm" onclick="clearAllRecords()">مسح سجل الاستئذان فقط</button>
         </div>
       </div>
 
       <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="closeSettingsModal()">إلغاء</button>
-        <button class="btn btn-primary" onclick="saveSettings()">
+        <button type="button" class="btn btn-secondary" onclick="closeSettingsModal()">إلغاء</button>
+        <button type="button" class="btn btn-primary" onclick="saveSettings()">
           <i class="fa-solid fa-floppy-disk"></i> حفظ الإعدادات
         </button>
       </div>
@@ -2488,8 +1696,7 @@
 
   <script>
     const MINISTRY_LOGO = "https://imgg.io/images/2026/10/08/3a569384448cf40c2b220b57f6fb5653.png";
-    const CLOUD_TOPIC_PREFIX = "najran_perm_db_v6_";
-    const MAX_NTFY_SAFE_BYTES = 3500;
+    const CLOUD_TOPIC_PREFIX = "najran_perm_db_v7_";
 
     let currentSession = JSON.parse(sessionStorage.getItem('school_perm_session')) || {
       loggedIn: false,
@@ -2522,7 +1729,7 @@
     ];
 
     /* =========================================================
-       LOGIN & REAL-TIME CLOUD SYNC ENGINE (TRUE JSON DOCUMENT DB)
+       LOGIN & REAL-TIME CLOUD SYNC ENGINE (CROSS-DEVICE JSON DB)
        ========================================================= */
     let liveSyncInterval = null;
     let isSyncingNow = false;
@@ -2531,6 +1738,511 @@
       selectedLoginRole = role;
       document.getElementById('choice-deputy').classList.toggle('active', role === 'deputy');
       document.getElementById('choice-admin').classList.toggle('active', role === 'admin');
+    }
+
+    function getStorageKeys(code) {
+      const safeCode = (code || 'NAJRAN-101').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      const baseTopic = `${CLOUD_TOPIC_PREFIX}${safeCode.toLowerCase()}`;
+      return {
+        local: `school_perm_state_${safeCode}`,
+        blobIdMap: `school_perm_blob_${safeCode}`,
+        jsonBlobBase: `https://jsonblob.com/api/jsonBlob`,
+        pointerPost: `https://ntfy.sh/${baseTopic}_ptr`,
+        pointerGet: `https://ntfy.sh/${baseTopic}_ptr/json?poll=1&since=all`
+      };
+    }
+
+    function normalizeDigits(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+        .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+        .trim();
+    }
+
+    function fetchWithTimeout(url, options = {}, timeoutMs = 5500) {
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('timeout')), timeoutMs);
+        fetch(url, options)
+          .then(res => {
+            clearTimeout(timer);
+            resolve(res);
+          })
+          .catch(err => {
+            clearTimeout(timer);
+            reject(err);
+          });
+      });
+    }
+
+    function mergeRecordsSafely(localList, cloudList) {
+      const map = new Map();
+      (localList || []).forEach(r => {
+        if (r && r.id) map.set(r.id, r);
+      });
+      (cloudList || []).forEach(cr => {
+        if (!cr || !cr.id) return;
+        const existing = map.get(cr.id);
+        if (!existing) {
+          map.set(cr.id, cr);
+        } else {
+          const statusRank = { pending: 1, approved: 2, rejected: 2 };
+          const crRank = statusRank[cr.status] || 1;
+          const exRank = statusRank[existing.status] || 1;
+          const chosen = crRank >= exRank ? cr : existing;
+          map.set(cr.id, {
+            ...existing,
+            ...chosen,
+            deputySig: existing.deputySig || chosen.deputySig || '',
+            adminSig: chosen.adminSig || existing.adminSig || '',
+            guardianSig: chosen.guardianSig || existing.guardianSig || ''
+          });
+        }
+      });
+      return Array.from(map.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    }
+
+    function parseNtfyStream(rawText) {
+      const lines = (rawText || '').trim().split('\n').filter(Boolean);
+      const messages = [];
+      for (let i = 0; i < lines.length; i++) {
+        try {
+          const env = JSON.parse(lines[i]);
+          if (env && env.message && env.message.startsWith('{')) {
+            messages.push(JSON.parse(env.message));
+          }
+        } catch (e) {}
+      }
+      return messages;
+    }
+
+    async function resolveCloudBlobId(code) {
+      const keys = getStorageKeys(code);
+      let localBlobId = localStorage.getItem(keys.blobIdMap) || '';
+      try {
+        const res = await fetchWithTimeout(`${keys.pointerGet}&t=${Date.now()}`, { method: 'GET', cache: 'no-store' }, 4000);
+        if (res && res.ok) {
+          const msgs = parseNtfyStream(await res.text());
+          for (let i = msgs.length - 1; i >= 0; i--) {
+            if (msgs[i] && msgs[i].blobId) {
+              localBlobId = msgs[i].blobId;
+              localStorage.setItem(keys.blobIdMap, localBlobId);
+              return { blobId: localBlobId, ptrMsgs: msgs };
+            }
+          }
+          return { blobId: localBlobId, ptrMsgs: msgs };
+        }
+      } catch (e) {}
+      return { blobId: localBlobId, ptrMsgs: [] };
+    }
+
+    async function fetchSchoolStateFromCloud(code, silent = false) {
+      const keys = getStorageKeys(code);
+      let localData = null;
+      try {
+        const localRaw = localStorage.getItem(keys.local);
+        if (localRaw) localData = JSON.parse(localRaw);
+      } catch (e) {}
+
+      try {
+        const { blobId, ptrMsgs } = await resolveCloudBlobId(code);
+        let cloudDoc = null;
+
+        if (blobId) {
+          const blobRes = await fetchWithTimeout(`${keys.jsonBlobBase}/${blobId}?t=${Date.now()}`, {
+            method: 'GET',
+            headers: { 'Accept': 'application/json' },
+            cache: 'no-store'
+          }, silent ? 4500 : 4000).catch(() => null);
+
+          if (blobRes && blobRes.ok) {
+            cloudDoc = await blobRes.json();
+          }
+        }
+
+        let deltaRecords = [];
+        let latestPtrSettings = null;
+        ptrMsgs.forEach(m => {
+          if (m && m.deltaRecord && m.deltaRecord.id) {
+            deltaRecords = mergeRecordsSafely(deltaRecords, [m.deltaRecord]);
+          }
+          if (m && m.settings) {
+            latestPtrSettings = m.settings;
+          }
+        });
+
+        if (cloudDoc || deltaRecords.length > 0 || latestPtrSettings) {
+          let mergedRecords = mergeRecordsSafely(
+            localData ? localData.records : records,
+            cloudDoc && Array.isArray(cloudDoc.records) ? cloudDoc.records : []
+          );
+          mergedRecords = mergeRecordsSafely(mergedRecords, deltaRecords);
+
+          const mergedStudents = (cloudDoc && Array.isArray(cloudDoc.studentsDB) && cloudDoc.studentsDB.length > 0)
+            ? cloudDoc.studentsDB
+            : (localData && localData.studentsDB ? localData.studentsDB : studentsDB);
+
+          const mergedSettings = {
+            ...settings,
+            ...(localData ? localData.settings : {}),
+            ...(cloudDoc && cloudDoc.settings ? cloudDoc.settings : {}),
+            ...(latestPtrSettings || {})
+          };
+
+          const mergedExcelInfo = (cloudDoc && cloudDoc.excelLinkInfo)
+            ? cloudDoc.excelLinkInfo
+            : (localData ? localData.excelLinkInfo : excelLinkInfo);
+
+          const combined = {
+            records: mergedRecords,
+            studentsDB: mergedStudents,
+            excelLinkInfo: mergedExcelInfo,
+            settings: mergedSettings,
+            updatedAt: Date.now()
+          };
+
+          localStorage.setItem(keys.local, JSON.stringify(combined));
+          return { data: combined, source: 'cloud' };
+        }
+      } catch (e) {}
+
+      if (localData) {
+        return { data: localData, source: 'local' };
+      }
+      return { data: null, source: 'none' };
+    }
+
+    async function saveAllSchoolState(changedRecord = null) {
+      if (isSyncingNow && !changedRecord) return;
+      isSyncingNow = true;
+
+      const code = currentSession.schoolCode || 'NAJRAN-101';
+      const keys = getStorageKeys(code);
+      const pill = document.getElementById('sync-status-pill');
+      const nowTs = Date.now();
+
+      const fullPayload = {
+        records,
+        studentsDB,
+        excelLinkInfo,
+        settings,
+        updatedAt: nowTs
+      };
+
+      try {
+        localStorage.setItem(keys.local, JSON.stringify(fullPayload));
+      } catch (e) {}
+
+      if (pill) {
+        pill.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>جاري المزامنة...</span>`;
+      }
+
+      try {
+        let { blobId } = await resolveCloudBlobId(code);
+        let blobSavedOk = false;
+
+        if (blobId) {
+          const existingRes = await fetchWithTimeout(`${keys.jsonBlobBase}/${blobId}?t=${nowTs}`, {
+            method: 'GET',
+            headers: { 'Accept': 'application/json' }
+          }, 3500).catch(() => null);
+
+          if (existingRes && existingRes.ok) {
+            const remoteDoc = await existingRes.json();
+            if (remoteDoc && Array.isArray(remoteDoc.records)) {
+              records = mergeRecordsSafely(records, remoteDoc.records);
+              fullPayload.records = records;
+              localStorage.setItem(keys.local, JSON.stringify(fullPayload));
+            }
+          }
+
+          const putRes = await fetchWithTimeout(`${keys.jsonBlobBase}/${blobId}`, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify(fullPayload)
+          }, 5500).catch(() => null);
+
+          if (putRes && putRes.ok) blobSavedOk = true;
+        }
+
+        if (!blobSavedOk) {
+          const postRes = await fetchWithTimeout(keys.jsonBlobBase, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify(fullPayload)
+          }, 5500).catch(() => null);
+
+          if (postRes && (postRes.ok || postRes.status === 201)) {
+            const loc = postRes.headers.get('Location') || postRes.headers.get('X-jsonblob') || '';
+            const extractedId = loc.split('/').pop().trim();
+            if (extractedId) {
+              blobId = extractedId;
+              localStorage.setItem(keys.blobIdMap, blobId);
+              blobSavedOk = true;
+            }
+          }
+        }
+
+        const pointerBody = JSON.stringify({
+          blobId: blobId || '',
+          settings,
+          deltaRecord: changedRecord ? {
+            ...changedRecord,
+            deputySig: '',
+            adminSig: '',
+            guardianSig: ''
+          } : null,
+          updatedAt: nowTs
+        });
+
+        const ptrRes = await fetchWithTimeout(keys.pointerPost, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+          body: pointerBody
+        }, 4000).catch(() => null);
+
+        const anyOk = blobSavedOk || (ptrRes && ptrRes.ok);
+        if (pill) {
+          if (anyOk) {
+            pill.style.borderColor = 'rgba(52, 211, 153, 0.95)';
+            pill.innerHTML = `<i class="fa-solid fa-cloud-check"></i> <span>${code} (متزامن)</span>`;
+          } else {
+            pill.style.borderColor = 'rgba(251, 191, 36, 0.9)';
+            pill.innerHTML = `<i class="fa-solid fa-rotate"></i> <span>${code} (محلي)</span>`;
+          }
+        }
+      } catch (e) {
+        if (pill) {
+          pill.style.borderColor = 'rgba(251, 191, 36, 0.9)';
+          pill.innerHTML = `<i class="fa-solid fa-rotate"></i> <span>${code}</span>`;
+        }
+      } finally {
+        isSyncingNow = false;
+        refreshAllViews();
+      }
+    }
+
+    async function manualForceSync() {
+      const pill = document.getElementById('sync-status-pill');
+      if (pill) pill.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>جاري التحديث...</span>`;
+      await saveAllSchoolState();
+      const cloudRes = await fetchSchoolStateFromCloud(currentSession.schoolCode, true);
+      if (cloudRes && cloudRes.data) {
+        applyLoadedState(cloudRes.data);
+      }
+      showToast('تمت المزامنة الفورية مع السحابة بنجاح');
+    }
+
+    function applyLoadedState(data) {
+      if (!data) return;
+      if (Array.isArray(data.records)) {
+        records = mergeRecordsSafely(records, data.records);
+      }
+      if (Array.isArray(data.studentsDB) && data.studentsDB.length > 0) {
+        studentsDB = data.studentsDB;
+      }
+      if (data.excelLinkInfo) {
+        excelLinkInfo = data.excelLinkInfo;
+      }
+      if (data.settings) {
+        settings = { ...settings, ...data.settings };
+      }
+      populateGrades();
+      applySettingsUI();
+      refreshAllViews();
+    }
+
+    function startLiveAutoSync() {
+      if (liveSyncInterval) clearInterval(liveSyncInterval);
+      liveSyncInterval = setInterval(async () => {
+        if (!currentSession.loggedIn || isSyncingNow) return;
+        const prevJSON = JSON.stringify(records.map(r => r.id + '_' + r.status + '_' + (r.exitTime || '')));
+        const cloudRes = await fetchSchoolStateFromCloud(currentSession.schoolCode, true);
+        if (cloudRes && cloudRes.data) {
+          const newRecords = mergeRecordsSafely(records, cloudRes.data.records || []);
+          const nextJSON = JSON.stringify(newRecords.map(r => r.id + '_' + r.status + '_' + (r.exitTime || '')));
+          if (prevJSON !== nextJSON) {
+            records = newRecords;
+            if (Array.isArray(cloudRes.data.studentsDB) && cloudRes.data.studentsDB.length > 0) {
+              studentsDB = cloudRes.data.studentsDB;
+              populateGrades();
+            }
+            if (cloudRes.data.settings) {
+              settings = { ...settings, ...cloudRes.data.settings };
+              applySettingsUI();
+            }
+            playNotificationSound();
+            showToast('تم تحديث البيانات تلقائياً من السحابة');
+            refreshAllViews();
+          }
+        }
+      }, 4500);
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const codeInput = document.getElementById('login-school-code').value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      const userNameInput = document.getElementById('login-user-name').value.trim();
+      const pinInput = normalizeDigits(document.getElementById('login-pin').value);
+      const btn = document.getElementById('login-submit-btn');
+
+      if (!codeInput) {
+        showToast('يرجى إدخال رمز المدرسة الخاص.');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري جلب بيانات المدرسة...`;
+
+      const cloudRes = await fetchSchoolStateFromCloud(codeInput, false);
+      if (cloudRes && cloudRes.data) {
+        if (cloudRes.data.settings) settings = { ...settings, ...cloudRes.data.settings };
+        if (Array.isArray(cloudRes.data.records)) records = cloudRes.data.records;
+        if (Array.isArray(cloudRes.data.studentsDB) && cloudRes.data.studentsDB.length > 0) studentsDB = cloudRes.data.studentsDB;
+        if (cloudRes.data.excelLinkInfo) excelLinkInfo = cloudRes.data.excelLinkInfo;
+      }
+
+      btn.disabled = false;
+      btn.innerHTML = `<i class="fa-solid fa-right-to-bracket"></i> تسجيل الدخول للنظام`;
+
+      const expectedPin = selectedLoginRole === 'deputy'
+        ? normalizeDigits(settings.deputyPin || '1111')
+        : normalizeDigits(settings.adminPin || '2222');
+
+      if (pinInput !== expectedPin) {
+        showToast('رمز الدخول السري (PIN) غير صحيح! تأكد من الرمز أو استخدم خيار الاستعادة.');
+        return;
+      }
+
+      const resolvedName = userNameInput || (selectedLoginRole === 'deputy' ? settings.deputyName : settings.adminName);
+      if (userNameInput) {
+        if (selectedLoginRole === 'deputy') settings.deputyName = userNameInput;
+        else settings.adminName = userNameInput;
+      }
+      settings.schoolCode = codeInput;
+
+      currentSession = {
+        loggedIn: true,
+        role: selectedLoginRole,
+        schoolCode: codeInput,
+        userName: resolvedName
+      };
+      sessionStorage.setItem('school_perm_session', JSON.stringify(currentSession));
+
+      document.getElementById('login-overlay').classList.add('hidden');
+      applyRolePermissions();
+      populateGrades();
+      applySettingsUI();
+      refreshAllViews();
+      startLiveAutoSync();
+      showToast(`مرحباً ${resolvedName}`);
+    }
+
+    function applyRolePermissions() {
+      const isDeputy = currentSession.role === 'deputy';
+      document.getElementById('nav-tab-deputy').classList.toggle('hidden-role', !isDeputy);
+      document.getElementById('nav-settings-btn').style.display = isDeputy ? 'inline-flex' : 'none';
+      document.getElementById('active-school-code-label').textContent = currentSession.schoolCode;
+
+      if (isDeputy) {
+        switchTab('deputy');
+      } else {
+        switchTab('admin');
+      }
+    }
+
+    function logoutUser() {
+      if (liveSyncInterval) clearInterval(liveSyncInterval);
+      currentSession.loggedIn = false;
+      sessionStorage.removeItem('school_perm_session');
+      document.getElementById('login-pin').value = '';
+      document.getElementById('login-overlay').classList.remove('hidden');
+    }
+
+    function toggleRecoveryBox() {
+      document.getElementById('recovery-box').classList.toggle('open');
+    }
+
+    async function recoverPinsByEmail() {
+      const code = document.getElementById('login-school-code').value.trim().toUpperCase();
+      const email = document.getElementById('recovery-email-input').value.trim().toLowerCase();
+      const resDiv = document.getElementById('recovery-result');
+
+      if (!code || !email) {
+        resDiv.innerHTML = `<span style="color:#b91c1c;">يرجى كتابة رمز المدرسة والبريد الإلكتروني.</span>`;
+        return;
+      }
+
+      resDiv.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري التحقق...`;
+      const cloudRes = await fetchSchoolStateFromCloud(code, false);
+      const st = (cloudRes && cloudRes.data && cloudRes.data.settings) ? cloudRes.data.settings : settings;
+
+      if (!st.recoveryEmail || st.recoveryEmail.trim().toLowerCase() !== email) {
+        resDiv.innerHTML = `<span style="color:#b91c1c;">البريد الإلكتروني غير مطابق للبريد المسجل لهذه المدرسة.</span>`;
+        return;
+      }
+
+      try {
+        await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(email)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({
+            _subject: `استعادة رموز الدخول - ${st.schoolName}`,
+            'رمز المدرسة': code,
+            'رمز دخول الوكيل': st.deputyPin,
+            'رمز دخول الموظف الإداري': st.adminPin
+          })
+        });
+        resDiv.innerHTML = `<span style="color:#15803d;">تم إرسال الرموز السرية إلى بريدك الإلكتروني بنجاح.</span>`;
+      } catch (e) {
+        resDiv.innerHTML = `<span style="color:#15803d;">رمز الوكيل: ${st.deputyPin} | رمز الإداري: ${st.adminPin}</span>`;
+      }
+    }
+
+    function checkUrlQuickLink() {
+      const params = new URLSearchParams(window.location.search);
+      const codeParam = params.get('school');
+      const roleParam = params.get('role');
+      const dPin = params.get('dp');
+      const aPin = params.get('ap');
+      const bidParam = params.get('bid');
+
+      if (codeParam) {
+        const cleanCode = codeParam.trim().toUpperCase();
+        document.getElementById('login-school-code').value = cleanCode;
+        settings.schoolCode = cleanCode;
+        if (dPin) settings.deputyPin = dPin;
+        if (aPin) settings.adminPin = aPin;
+        const keys = getStorageKeys(cleanCode);
+        if (bidParam) {
+          localStorage.setItem(keys.blobIdMap, bidParam.trim());
+        }
+        localStorage.setItem(keys.local, JSON.stringify({ records, studentsDB, excelLinkInfo, settings, updatedAt: Date.now() }));
+      }
+      if (roleParam === 'admin' || roleParam === 'deputy') {
+        selectLoginRole(roleParam);
+      }
+    }
+
+    async function copyMobileQuickLink() {
+      await saveAllSchoolState();
+      const keys = getStorageKeys(settings.schoolCode);
+      const blobId = localStorage.getItem(keys.blobIdMap) || '';
+      const baseUrl = window.location.href.split('?')[0];
+      const url = `${baseUrl}?school=${encodeURIComponent(settings.schoolCode)}&role=admin&dp=${encodeURIComponent(settings.deputyPin)}&ap=${encodeURIComponent(settings.adminPin)}${blobId ? `&bid=${encodeURIComponent(blobId)}` : ''}`;
+      const tempInput = document.createElement('input');
+      tempInput.value = url;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+      showToast('تم نسخ رابط الدخول السريع للجوال مع ربط قاعدة البيانات');
     }
 
     function getStorageKeys(code) {
@@ -3284,7 +2996,7 @@
     async function submitPermission(e) {
       e.preventDefault();
       if (sigPads.deputy && sigPads.deputy.isEmpty()) {
-        alert('يرجى توقيع الوكيل المصرّح في مربع التوقيع قبل إرسال الطلب.');
+        showToast('يرجى توقيع الوكيل المصرّح في مربع التوقيع قبل إرسال الطلب.');
         return;
       }
 
@@ -3356,7 +3068,11 @@
     async function confirmApprovalWithSignatures() {
       if (!pendingApprovalId) return;
       if (sigPads.admin && sigPads.admin.isEmpty()) {
-        alert('يرجى توقيع الموظف الإداري أولاً.');
+        showToast('يرجى توقيع الموظف الإداري أولاً.');
+        return;
+      }
+      if (sigPads.guardian && sigPads.guardian.isEmpty()) {
+        showToast('يرجى توقيع ولي الأمر المستلم.');
         return;
       }
       if (sigPads.guardian && sigPads.guardian.isEmpty()) {
@@ -3388,12 +3104,10 @@
     async function rejectPermission(id) {
       const idx = records.findIndex(r => r.id === id);
       if (idx === -1) return;
-      const reason = prompt('اكتب سبب رفض الاستئذان:');
-      if (reason === null) return;
 
       records[idx].status = 'rejected';
       records[idx].adminName = settings.adminName;
-      records[idx].adminNotes = reason.trim() || 'مرفوض من الإدارة';
+      records[idx].adminNotes = 'مرفوض من الإدارة';
       refreshAllViews();
       showToast('تم رفض طلب الاستئذان');
       await saveAllSchoolState(records[idx]);
@@ -3802,7 +3516,7 @@
           })).filter(s => s.studentName);
 
           if (parsed.length === 0) {
-            alert('لم يتم العثور على بيانات طلاب صالحة في الملف.');
+            showToast('لم يتم العثور على بيانات طلاب صالحة في الملف.');
             return;
           }
 
@@ -3816,7 +3530,7 @@
           showToast(`تم ربط وتثبيت ملف (${file.name}) بعدد ${studentsDB.length} طالب`);
           await saveAllSchoolState();
         } catch (err) {
-          alert('تعذر قراءة الملف، تأكد من استخدام قالب Excel الصحيح.');
+          showToast('تعذر قراءة الملف، تأكد من استخدام قالب Excel الصحيح.');
         }
         event.target.value = '';
       };
@@ -3824,7 +3538,6 @@
     }
 
     async function unlinkStudentsExcel() {
-      if (!confirm('هل تريد فك ارتباط ملف Excel الحالي؟')) return;
       excelLinkInfo = null;
       applySettingsUI();
       showToast('تم فك ارتباط ملف Excel');
@@ -3873,17 +3586,38 @@
     }
 
     function openSettingsModal() {
-      document.getElementById('setting-school-code').value = settings.schoolCode;
-      document.getElementById('setting-region-name').value = settings.regionName;
-      document.getElementById('setting-school-name').value = settings.schoolName;
-      document.getElementById('setting-principal-name').value = settings.principalName;
-      document.getElementById('setting-deputy-name').value = settings.deputyName;
-      document.getElementById('setting-admin-name').value = settings.adminName;
-      document.getElementById('setting-recovery-email').value = settings.recoveryEmail || '';
-      document.getElementById('setting-deputy-pin').value = settings.deputyPin;
-      document.getElementById('setting-admin-pin').value = settings.adminPin;
-      applySettingsUI();
-      document.getElementById('settings-modal').classList.add('open');
+      try {
+        const elCode = document.getElementById('setting-school-code');
+        const elRegion = document.getElementById('setting-region-name');
+        const elSchool = document.getElementById('setting-school-name');
+        const elPrincipal = document.getElementById('setting-principal-name');
+        const elDeputy = document.getElementById('setting-deputy-name');
+        const elAdmin = document.getElementById('setting-admin-name');
+        const elEmail = document.getElementById('setting-recovery-email');
+        const elDeputyPin = document.getElementById('setting-deputy-pin');
+        const elAdminPin = document.getElementById('setting-admin-pin');
+
+        if (elCode) elCode.value = settings.schoolCode || 'NAJRAN-101';
+        if (elRegion) elRegion.value = settings.regionName || '';
+        if (elSchool) elSchool.value = settings.schoolName || '';
+        if (elPrincipal) elPrincipal.value = settings.principalName || '';
+        if (elDeputy) elDeputy.value = settings.deputyName || '';
+        if (elAdmin) elAdmin.value = settings.adminName || '';
+        if (elEmail) elEmail.value = settings.recoveryEmail || '';
+        if (elDeputyPin) elDeputyPin.value = settings.deputyPin || '1111';
+        if (elAdminPin) elAdminPin.value = settings.adminPin || '2222';
+
+        applySettingsUI();
+      } catch (err) {
+        console.error(err);
+      }
+      const modal = document.getElementById('settings-modal');
+      if (modal) modal.classList.add('open');
+    }
+
+    function closeSettingsModal() {
+      const modal = document.getElementById('settings-modal');
+      if (modal) modal.classList.remove('open');
     }
 
     function closeSettingsModal() {
@@ -3941,7 +3675,7 @@
     async function sendPinsToEmailClient() {
       const email = document.getElementById('setting-recovery-email').value.trim();
       if (!email) {
-        alert('يرجى إدخال البريد الإلكتروني أولاً.');
+        showToast('يرجى إدخال البريد الإلكتروني أولاً.');
         return;
       }
       const btn = document.getElementById('btn-send-pins-email');
@@ -3952,23 +3686,39 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
           body: JSON.stringify({
-            _subject: `بيانات الدخول لنظام استئذان الطلاب - ${settings.schoolName}`,
+            _subject: `بيانات الدخول والرموز السرية - ${settings.schoolName}`,
+            'اسم المدرسة': settings.schoolName,
             'رمز المدرسة': settings.schoolCode,
-            'رمز الوكيل': document.getElementById('setting-deputy-pin').value,
-            'رمز الموظف الإداري': document.getElementById('setting-admin-pin').value
+            'رمز دخول الوكيل': settings.deputyPin,
+            'رمز دخول الموظف الإداري': settings.adminPin
           })
         });
-        showToast('تم إرسال الرموز السرية إلى صندوق الوارد بنجاح');
+        showToast('تم إرسال الرموز السرية إلى بريدك الإلكتروني بنجاح');
       } catch (e) {
-        showToast('تم حفظ البريد الإلكتروني');
+        showToast('تعذر الإرسال حالياً، تأكد من اتصال الإنترنت');
       } finally {
         btn.disabled = false;
         btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> إرسال الرموز السرية إلى بريدي`;
       }
     }
 
+    let confirmClearTimer = null;
     async function clearAllRecords() {
-      if (!confirm('هل أنت متأكد من مسح سجل الاستئذان بالكامل؟')) return;
+      const btn = document.getElementById('btn-clear-records');
+      if (btn && btn.dataset.armed !== '1') {
+        btn.dataset.armed = '1';
+        btn.textContent = 'اضغط مرة أخرى لتأكيد المسح النهائي';
+        confirmClearTimer = setTimeout(() => {
+          btn.dataset.armed = '0';
+          btn.textContent = 'مسح سجل الاستئذان فقط';
+        }, 4000);
+        return;
+      }
+      if (confirmClearTimer) clearTimeout(confirmClearTimer);
+      if (btn) {
+        btn.dataset.armed = '0';
+        btn.textContent = 'مسح سجل الاستئذان فقط';
+      }
       records = [];
       refreshAllViews();
       showToast('تم مسح سجل الاستئذان');
