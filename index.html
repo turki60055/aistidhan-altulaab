@@ -1678,11 +1678,11 @@
 
   <script>
     const MINISTRY_LOGO = "https://imgg.io/images/2026/10/08/3a569384448cf40c2b220b57f6fb5653.png";
-    // Dual-layer cloud architecture: Permanent JSON Blob storage + Instant Live Pub/Sub
-    const JSONBLOB_API = "https://jsonblob.com/api/jsonBlob";
+    // Multi-provider CORS-free cloud storage (TextDB Key-Value + Ntfy Live Stream)
+    const TEXTDB_BASE = "https://textdb.dev/api/data";
     const LIVE_BROKER_BASE = "https://ntfy.sh";
 
-    let currentSession = JSON.parse(localStorage.getItem('school_perm_session_v10')) || {
+    let currentSession = JSON.parse(localStorage.getItem('school_perm_session_v11')) || {
       loggedIn: false,
       role: 'deputy',
       schoolCode: 'NAJRAN-101',
@@ -1721,11 +1721,13 @@
 
     function getStorageKeys(code) {
       const safeCode = (code || 'NAJRAN-101').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-      const topic = `schperm_v10_${safeCode.toLowerCase()}`;
+      const topic = `schperm_v11_${safeCode.toLowerCase()}`;
+      const kvKey = `schperm_kv_v11_${safeCode.toLowerCase()}_main`;
       return {
         local: `school_perm_state_${safeCode}`,
         blobMap: `school_perm_blob_${safeCode}`,
         topic,
+        kvUrl: `${TEXTDB_BASE}/${kvKey}`,
         postUrl: `${LIVE_BROKER_BASE}/${topic}`,
         pollUrl: `${LIVE_BROKER_BASE}/${topic}/json?poll=1&since=all`,
         sseUrl: `${LIVE_BROKER_BASE}/${topic}/sse`
@@ -1743,7 +1745,7 @@
       localStorage.setItem(keys.blobMap, blobId);
       currentSession.blobId = blobId;
       try {
-        localStorage.setItem('school_perm_session_v10', JSON.stringify(currentSession));
+        localStorage.setItem('school_perm_session_v11', JSON.stringify(currentSession));
       } catch (e) {}
     }
 
@@ -1826,43 +1828,33 @@
     }
 
     async function savePermanentCloudBlob(code, payloadObj) {
-      let blobId = getSavedBlobId(code);
+      const keys = getStorageKeys(code);
       try {
-        if (blobId) {
-          const putRes = await fetchWithTimeout(`${JSONBLOB_API}/${blobId}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-            body: JSON.stringify(payloadObj)
-          }, 4500);
-          if (putRes && putRes.ok) return blobId;
-        }
-        const postRes = await fetchWithTimeout(JSONBLOB_API, {
+        // TextDB accepts simple text/plain POST without CORS preflight and stores full JSON permanently by key
+        const res = await fetchWithTimeout(keys.kvUrl, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
           body: JSON.stringify(payloadObj)
-        }, 4500);
-        if (postRes && postRes.ok) {
-          const loc = postRes.headers.get('Location') || postRes.headers.get('x-jsonblob') || '';
-          const newId = loc.split('/').pop();
-          if (newId) {
-            setSavedBlobId(code, newId);
-            return newId;
-          }
+        }, 5000);
+        if (res && res.ok) {
+          setSavedBlobId(code, keys.topic);
+          return keys.topic;
         }
       } catch (e) {}
-      return blobId || '';
+      return '';
     }
 
     async function loadPermanentCloudBlob(code) {
-      const blobId = getSavedBlobId(code);
-      if (!blobId) return null;
+      const keys = getStorageKeys(code);
       try {
-        const res = await fetchWithTimeout(`${JSONBLOB_API}/${blobId}?t=${Date.now()}`, {
-          method: 'GET',
-          headers: { 'Accept': 'application/json' }
-        }, 4500);
+        const res = await fetchWithTimeout(`${keys.kvUrl}?t=${Date.now()}`, {
+          method: 'GET'
+        }, 5000);
         if (res && res.ok) {
-          return await res.json();
+          const rawText = await res.text();
+          if (rawText && rawText.trim().startsWith('{')) {
+            return JSON.parse(rawText);
+          }
         }
       } catch (e) {}
       return null;
@@ -1915,6 +1907,7 @@
       try {
         const res = await fetchWithTimeout(postUrl, {
           method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
           body: JSON.stringify(packetObj)
         }, 4000);
         return res && res.ok;
@@ -2034,7 +2027,25 @@
       let mergedExcel = localData ? localData.excelLinkInfo : null;
       let cloudHit = false;
 
-      // 1. Fetch from broker (discovers blobId + recent live updates)
+      // 1. Fetch permanent full database from CORS-free TextDB store
+      const permBlob = await loadPermanentCloudBlob(code);
+      if (permBlob) {
+        cloudHit = true;
+        if (Array.isArray(permBlob.records)) {
+          mergedRecords = mergeRecordsSafely(mergedRecords, permBlob.records);
+        }
+        if (Array.isArray(permBlob.studentsDB) && permBlob.studentsDB.length > 0) {
+          mergedStudents = permBlob.studentsDB;
+        }
+        if (permBlob.settings) {
+          mergedSettings = { ...mergedSettings, ...permBlob.settings };
+        }
+        if (permBlob.excelLinkInfo !== undefined) {
+          mergedExcel = permBlob.excelLinkInfo;
+        }
+      }
+
+      // 2. Also fetch recent live stream deltas from ntfy broker
       try {
         const res = await fetchWithTimeout(`${keys.pollUrl}&t=${Date.now()}`, { method: 'GET' }, 4000);
         if (res && res.ok) {
@@ -2062,24 +2073,6 @@
             } catch (e) {}
           }
 
-          // 2. Fetch permanent JSON Blob if available
-          const permBlob = await loadPermanentCloudBlob(code);
-          if (permBlob) {
-            cloudHit = true;
-            if (Array.isArray(permBlob.records)) {
-              mergedRecords = mergeRecordsSafely(mergedRecords, permBlob.records);
-            }
-            if (Array.isArray(permBlob.studentsDB) && permBlob.studentsDB.length > 0) {
-              mergedStudents = permBlob.studentsDB;
-            }
-            if (permBlob.settings) {
-              mergedSettings = { ...mergedSettings, ...permBlob.settings };
-            }
-            if (permBlob.excelLinkInfo !== undefined) {
-              mergedExcel = permBlob.excelLinkInfo;
-            }
-          }
-
           if (acc.clearedAt > 0) {
             mergedRecords = mergedRecords.filter(r => (r.createdAt || 0) > acc.clearedAt);
             acc.records = acc.records.filter(r => (r.createdAt || 0) > acc.clearedAt);
@@ -2099,16 +2092,7 @@
             mergedExcel = acc.excelLinkInfo;
           }
         }
-      } catch (e) {
-        const permBlob = await loadPermanentCloudBlob(code);
-        if (permBlob) {
-          cloudHit = true;
-          if (Array.isArray(permBlob.records)) mergedRecords = mergeRecordsSafely(mergedRecords, permBlob.records);
-          if (Array.isArray(permBlob.studentsDB) && permBlob.studentsDB.length > 0) mergedStudents = permBlob.studentsDB;
-          if (permBlob.settings) mergedSettings = { ...mergedSettings, ...permBlob.settings };
-          if (permBlob.excelLinkInfo !== undefined) mergedExcel = permBlob.excelLinkInfo;
-        }
-      }
+      } catch (e) {}
 
       if (cloudHit) {
         const combined = {
@@ -2350,7 +2334,7 @@
         userName: resolvedUserName,
         blobId: getSavedBlobId(codeInput)
       };
-      localStorage.setItem('school_perm_session_v10', JSON.stringify(currentSession));
+      localStorage.setItem('school_perm_session_v11', JSON.stringify(currentSession));
       document.getElementById('login-pin').value = '';
       applyRolePermissions();
       saveAllSchoolState();
@@ -2396,7 +2380,7 @@
         liveEventSource = null;
       }
       currentSession.loggedIn = false;
-      localStorage.setItem('school_perm_session_v10', JSON.stringify(currentSession));
+      localStorage.setItem('school_perm_session_v11', JSON.stringify(currentSession));
       document.getElementById('login-overlay').classList.remove('hidden');
       showToast('تم تسجيل الخروج بنجاح');
     }
@@ -3252,7 +3236,7 @@
 
       if (newCode !== oldCode) {
         currentSession.schoolCode = newCode;
-        sessionStorage.setItem('school_perm_session', JSON.stringify(currentSession));
+        localStorage.setItem('school_perm_session_v11', JSON.stringify(currentSession));
       }
 
       if (currentSession.role === 'deputy') {
