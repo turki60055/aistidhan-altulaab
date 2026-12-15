@@ -1065,10 +1065,10 @@
       <div id="recovery-box" class="recovery-box">
         <div class="form-group mb-2">
           <label>أدخل البريد الإلكتروني المسجل في إعدادات المدرسة:</label>
-          <input type="email" id="recovery-email-input" placeholder="example@email.com" />
+          <input type="email" id="recovery-email-input" placeholder="example@gmail.com" />
         </div>
-        <button type="button" class="btn btn-success btn-sm btn-block" onclick="recoverPinsByEmail()">
-          <i class="fa-solid fa-paper-plane"></i> إرسال واستعادة الرموز السرية على البريد
+        <button type="button" id="btn-recover-email" class="btn btn-success btn-sm btn-block" onclick="recoverPinsByEmail()">
+          <i class="fa-solid fa-paper-plane"></i> إرسال الرموز السرية مباشرة إلى صندوق الوارد
         </button>
         <div id="recovery-result" style="margin-top:0.55rem;font-weight:800;color:#0f172a;"></div>
       </div>
@@ -1439,8 +1439,8 @@
           </div>
         </div>
         <div style="margin-top:0.5rem;">
-          <button type="button" class="btn btn-outline btn-sm" onclick="sendPinsToEmailClient()">
-            <i class="fa-solid fa-envelope"></i> إرسال نسخة من بيانات الدخول والرموز السرية لبريدي الإلكتروني
+          <button type="button" id="btn-send-pins-email" class="btn btn-outline btn-sm" onclick="sendPinsToEmailClient()">
+            <i class="fa-solid fa-paper-plane"></i> إرسال الرموز السرية مباشرة إلى صندوق الوارد في بريدي
           </button>
         </div>
       </div>
@@ -1607,34 +1607,57 @@
         return;
       }
 
-      const subject = encodeURIComponent(`استعادة رموز الدخول - نظام استئذان الطلاب (${schoolCode})`);
-      const body = encodeURIComponent(
-        `مرحباً،\nفيما يلي بيانات الدخول المعتمدة لمدرسة (${effectiveSettings.schoolName}):\n` +
-        `• رمز المدرسة: ${schoolCode}\n` +
-        `• اسم الوكيل: ${effectiveSettings.deputyName} | الرمز السري: ${effectiveSettings.deputyPin}\n` +
-        `• اسم الموظف الإداري: ${effectiveSettings.adminName} | الرمز السري: ${effectiveSettings.adminPin}\n`
+      resBox.innerHTML = `<span style="color:#1e3a8a;"><i class="fa-solid fa-spinner fa-spin"></i> جاري إرسال الرسالة مباشرة إلى صندوق الوارد (${savedEmail})...</span>`;
+
+      const sentDirectly = await dispatchDirectEmail(
+        savedEmail,
+        `استعادة رموز الدخول - نظام استئذان الطلاب (${schoolCode})`,
+        {
+          'المدرسة': effectiveSettings.schoolName,
+          'رمز_المدرسة': schoolCode,
+          'اسم_الوكيل': effectiveSettings.deputyName,
+          'الرمز_السري_للوكيل': effectiveSettings.deputyPin,
+          'اسم_الموظف_الإداري': effectiveSettings.adminName,
+          'الرمز_السري_للإداري': effectiveSettings.adminPin
+        }
       );
-      const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(savedEmail)}&su=${subject}&body=${body}`;
-      const yahooUrl = `https://compose.mail.yahoo.com/?to=${encodeURIComponent(savedEmail)}&subject=${subject}&body=${body}`;
 
       resBox.innerHTML = `
         <div style="background:#dcfce7;border:1px solid #86efac;padding:0.65rem;border-radius:8px;color:#166534;">
-          تم التحقق من بريدك بنجاح!<br/>
+          ${sentDirectly
+            ? `<i class="fa-solid fa-circle-check"></i> <strong>تم إرسال الرسالة بنجاح إلى صندوق الوارد في بريدك (${savedEmail})!</strong><br/><small>(ملاحظة: في أول مرة فقط ستصلك رسالة تفعيل سريعة من خدمة البريد، اضغط Activate ليصلك كل بريد مستقبلي فوراً)</small><br/>`
+            : `<i class="fa-solid fa-circle-check"></i> تم التحقق من بريدك بنجاح!<br/>`
+          }
           • رمز الوكيل (<strong>${effectiveSettings.deputyName}</strong>): <code>${effectiveSettings.deputyPin}</code><br/>
           • رمز الموظف الإداري (<strong>${effectiveSettings.adminName}</strong>): <code>${effectiveSettings.adminPin}</code><br/>
-          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-top:0.5rem;">
-            <a href="${gmailUrl}" target="_blank" rel="noopener" class="btn btn-danger btn-sm" style="text-decoration:none;">
-              <i class="fa-brands fa-google"></i> إرسال عبر Gmail
-            </a>
-            <a href="${yahooUrl}" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="text-decoration:none;">
-              <i class="fa-solid fa-envelope"></i> إرسال عبر Yahoo
-            </a>
+          <div style="margin-top:0.45rem;">
             <button type="button" class="btn btn-outline btn-sm" onclick="copyPinsInfo('${schoolCode}', '${effectiveSettings.deputyName}', '${effectiveSettings.deputyPin}', '${effectiveSettings.adminName}', '${effectiveSettings.adminPin}')">
               <i class="fa-solid fa-copy"></i> نسخ البيانات
             </button>
           </div>
         </div>
       `;
+    }
+
+    async function dispatchDirectEmail(toEmail, subject, fieldsObj) {
+      try {
+        const res = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(toEmail)}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify({
+            _subject: subject,
+            _template: 'table',
+            _captcha: 'false',
+            ...fieldsObj
+          })
+        });
+        return res.ok;
+      } catch (err) {
+        return false;
+      }
     }
 
     function copyPinsInfo(schoolCode, dName, dPin, aName, aPin) {
@@ -1648,12 +1671,17 @@
       showToast('تم نسخ بيانات الدخول والرموز السرية إلى الحافظة!');
     }
 
-    function sendPinsToEmailClient() {
+    async function sendPinsToEmailClient() {
       const email = document.getElementById('setting-recovery-email').value.trim();
       if (!email) {
         showToast('يرجى كتابة البريد الإلكتروني أولاً في خانة البريد الإلكتروني');
         return;
       }
+      const btn = document.getElementById('btn-send-pins-email');
+      const oldHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري الإرسال المباشر لصندوق الوارد...`;
+
       const dName = document.getElementById('setting-deputy-name').value.trim();
       const aName = document.getElementById('setting-admin-name').value.trim();
       const dPin = document.getElementById('setting-deputy-pin').value.trim();
@@ -1661,43 +1689,28 @@
       const sName = document.getElementById('setting-school-name').value.trim();
       const schoolCode = (document.getElementById('setting-school-code').value.trim() || currentSession.schoolCode).toUpperCase();
 
-      const subject = encodeURIComponent(`بيانات الدخول والرموز السرية - ${sName}`);
-      const body = encodeURIComponent(
-        `بيانات الدخول المعتمدة لنظام استئذان الطلاب:\n` +
-        `• المدرسة: ${sName}\n` +
-        `• رمز المدرسة: ${schoolCode}\n` +
-        `• حساب الوكيل (${dName}): الرمز السري = ${dPin}\n` +
-        `• حساب الموظف الإداري (${aName}): الرمز السري = ${aPin}\n`
+      const ok = await dispatchDirectEmail(
+        email,
+        `بيانات الدخول والرموز السرية - ${sName}`,
+        {
+          'المدرسة': sName,
+          'رمز_المدرسة': schoolCode,
+          'اسم_الوكيل': dName,
+          'الرمز_السري_للوكيل': dPin,
+          'اسم_الموظف_الإداري': aName,
+          'الرمز_السري_للإداري': aPin
+        }
       );
-      const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${subject}&body=${body}`;
-      window.open(gmailUrl, '_blank', 'noopener');
+
+      btn.disabled = false;
+      btn.innerHTML = oldHtml;
       copyPinsInfo(schoolCode, dName, dPin, aName, aPin);
-      showToast('تم فتح بريد Gmail في المتصفح ونسخ البيانات للحافظة');
-    }
 
-    function sendPinsToEmailClient() {
-      const email = document.getElementById('setting-recovery-email').value.trim();
-      if (!email) {
-        showToast('يرجى كتابة البريد الإلكتروني أولاً في خانة البريد الإلكتروني');
-        return;
+      if (ok) {
+        showToast(`تم إرسال الرموز السرية مباشرة إلى صندوق الوارد في (${email}) دون فتح Outlook!`);
+      } else {
+        showToast('تعذر الإرسال التلقائي، تم نسخ البيانات في الحافظة للصقها مباشرة.');
       }
-      const dName = document.getElementById('setting-deputy-name').value.trim();
-      const aName = document.getElementById('setting-admin-name').value.trim();
-      const dPin = document.getElementById('setting-deputy-pin').value.trim();
-      const aPin = document.getElementById('setting-admin-pin').value.trim();
-      const sName = document.getElementById('setting-school-name').value.trim();
-      const schoolCode = currentSession.schoolCode;
-
-      const subject = encodeURIComponent(`بيانات الدخول والرموز السرية - ${sName}`);
-      const body = encodeURIComponent(
-        `بيانات الدخول المعتمدة لنظام استئذان الطلاب:\n` +
-        `• المدرسة: ${sName}\n` +
-        `• رمز المدرسة: ${schoolCode}\n` +
-        `• حساب الوكيل (${dName}): الرمز السري = ${dPin}\n` +
-        `• حساب الموظف الإداري (${aName}): الرمز السري = ${aPin}\n`
-      );
-      window.location.href = `mailto:${email}?subject=${subject}&body=${body}`;
-      showToast('تم فتح تطبيق البريد الإلكتروني لإرسال نسخة من الرموز السرية');
     }
 
     function getStorageKeys(schoolCode) {
