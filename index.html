@@ -1678,8 +1678,8 @@
 
   <script>
     const MINISTRY_LOGO = "https://imgg.io/images/2026/10/08/3a569384448cf40c2b220b57f6fb5653.png";
-    const CLOUD_TOPIC_PREFIX = "school_perm_sync_v12_";
-
+    const CLOUD_TOPIC_PREFIX = "school_perm_sync_v13_";
+    const KVDB_BUCKET = "https://kvdb.io/A2x9KmPqR7vL9nW4tY8zB1/";
     let currentSession = JSON.parse(sessionStorage.getItem('school_perm_session')) || {
       loggedIn: false,
       role: 'deputy',
@@ -1720,7 +1720,8 @@
       return {
         local: `school_perm_state_${safeCode}`,
         postUrl: `https://ntfy.sh/${topic}`,
-        getUrl: `https://ntfy.sh/${topic}/json?poll=1&since=all`
+        getUrl: `https://ntfy.sh/${topic}/json?poll=1&since=all`,
+        kvUrl: `${KVDB_BUCKET}sch_${safeCode.toLowerCase()}`
       };
     }
 
@@ -1856,11 +1857,38 @@
       let mergedExcel = localData ? localData.excelLinkInfo : null;
       let gotCloud = false;
 
+      // 1. Primary Cloud Snapshot (kvdb.io - works reliably on mobile networks & Safari/Chrome)
+      try {
+        const kvRes = await fetchWithTimeout(`${keys.kvUrl}?t=${Date.now()}`, {
+          method: 'GET',
+          cache: 'no-store'
+        }, 4000);
+        if (kvRes && kvRes.ok) {
+          const kvJson = await kvRes.json();
+          if (kvJson && typeof kvJson === 'object') {
+            gotCloud = true;
+            if (Array.isArray(kvJson.records)) {
+              mergedRecords = mergeRecordsSafely(mergedRecords, kvJson.records);
+            }
+            if (Array.isArray(kvJson.studentsDB) && kvJson.studentsDB.length > 0) {
+              mergedStudents = kvJson.studentsDB;
+            }
+            if (kvJson.settings) {
+              mergedSettings = { ...mergedSettings, ...kvJson.settings };
+            }
+            if (kvJson.excelLinkInfo !== undefined) {
+              mergedExcel = kvJson.excelLinkInfo;
+            }
+          }
+        }
+      } catch (e) {}
+
+      // 2. Secondary Real-Time Stream (ntfy.sh)
       try {
         const res = await fetchWithTimeout(`${keys.getUrl}&t=${Date.now()}`, {
           method: 'GET',
           cache: 'no-store'
-        }, silent ? 4500 : 4500);
+        }, 4000);
 
         if (res && res.ok) {
           const msgs = parseRawPackets(await res.text());
@@ -1938,8 +1966,7 @@
     }
 
     function compressSignatureForCloud(sigDataUrl) {
-      if (!sigDataUrl || sigDataUrl.length < 1800) return sigDataUrl || '';
-      return '';
+      return sigDataUrl || '';
     }
 
     async function saveAllSchoolState(changedRecord = null, extraMeta = {}) {
@@ -1967,6 +1994,18 @@
 
       let anyOk = false;
       try {
+        // 1. Save full state snapshot to primary KVDB cloud store for instant mobile loading
+        const fullSnapshot = {
+          records: records.slice(0, 150),
+          studentsDB,
+          excelLinkInfo,
+          settings,
+          updatedAt: nowTs
+        };
+        const kvOk = await postCloudChunk(keys.kvUrl, fullSnapshot);
+        if (kvOk) anyOk = true;
+
+        // 2. Also push real-time event stream to ntfy.sh
         if (changedRecord) {
           const lightRec = {
             ...changedRecord,
@@ -2471,11 +2510,13 @@
       const st = sigState[key];
       if (!st || !st.hasStrokes || !st.canvas) return '';
       const off = document.createElement('canvas');
-      off.width = 180;
-      off.height = 55;
+      off.width = 160;
+      off.height = 48;
       const octx = off.getContext('2d');
+      octx.fillStyle = '#ffffff';
+      octx.fillRect(0, 0, off.width, off.height);
       octx.drawImage(st.canvas, 0, 0, off.width, off.height);
-      return off.toDataURL('image/png');
+      return off.toDataURL('image/jpeg', 0.65);
     }
 
     /* =========================================================
