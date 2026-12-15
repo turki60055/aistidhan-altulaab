@@ -1678,7 +1678,7 @@
 
   <script>
     const MINISTRY_LOGO = "https://imgg.io/images/2026/10/08/3a569384448cf40c2b220b57f6fb5653.png";
-    const CLOUD_TOPIC_PREFIX = "schperm_live_v15_";
+    const CLOUD_TOPIC_PREFIX = "schperm_sync_v20_";
     let currentSession = JSON.parse(sessionStorage.getItem('school_perm_session')) || {
       loggedIn: false,
       role: 'deputy',
@@ -1720,11 +1720,15 @@
       const baseTopic = `${CLOUD_TOPIC_PREFIX}${safeCode.toLowerCase()}`;
       return {
         local: `school_perm_state_${safeCode}`,
-        eventsPost: `https://ntfy.sh/${baseTopic}_ev`,
-        eventsGet: `https://ntfy.sh/${baseTopic}_ev/json?poll=1&since=all`,
-        eventsSse: `https://ntfy.sh/${baseTopic}_ev/sse?since=10m`,
-        metaPost: `https://ntfy.sh/${baseTopic}_mt`,
-        metaGet: `https://ntfy.sh/${baseTopic}_mt/json?poll=1&since=all`
+        // Multiple independent cross-browser cloud endpoints so mobile/other browsers always connect
+        dweetPost: `https://dweet.io/dweet/for/${baseTopic}_ev`,
+        dweetGet: `https://dweet.io/get/dweets/for/${baseTopic}_ev`,
+        dweetMetaPost: `https://dweet.io/dweet/for/${baseTopic}_mt`,
+        dweetMetaGet: `https://dweet.io/get/latest/dweet/for/${baseTopic}_mt`,
+        ntfyPost: `https://ntfy.sh/${baseTopic}_ev`,
+        ntfyGet: `https://ntfy.sh/${baseTopic}_ev/json?poll=1&since=all`,
+        ntfyMetaPost: `https://ntfy.sh/${baseTopic}_mt`,
+        ntfyMetaGet: `https://ntfy.sh/${baseTopic}_mt/json?poll=1&since=all`
       };
     }
 
@@ -1810,42 +1814,11 @@
     }
 
     function connectRealtimeSse(code) {
-      if (liveEventSource) {
-        try { liveEventSource.close(); } catch (e) {}
-        liveEventSource = null;
-      }
-      if (typeof EventSource === 'undefined') return;
-      const keys = getStorageKeys(code);
-      try {
-        liveEventSource = new EventSource(keys.eventsSse);
-        liveEventSource.onmessage = function(ev) {
-          try {
-            const wrapper = JSON.parse(ev.data);
-            const msg = wrapper && wrapper.message ? JSON.parse(wrapper.message) : wrapper;
-            if (!msg) return;
-            if (msg.rec && msg.rec.id) {
-              const prevLen = records.length;
-              const prevApp = records.filter(r => r.status === 'approved').length;
-              records = mergeRecordsSafely(records, [msg.rec]);
-              try {
-                localStorage.setItem(keys.local, JSON.stringify({
-                  records, studentsDB, excelLinkInfo, settings, updatedAt: Date.now()
-                }));
-              } catch (e) {}
-              refreshAllViews();
-              const newApp = records.filter(r => r.status === 'approved').length;
-              if (records.length > prevLen || newApp > prevApp) {
-                playNotificationBeep();
-                showToast(`تحديث فوري: ${msg.rec.studentName} (${msg.rec.status === 'approved' ? 'تم الاعتماد والخروج' : 'طلب جديد'})`);
-              }
-            }
-          } catch (e) {}
-        };
-      } catch (e) {}
+      // Handled via fast multi-endpoint polling so Safari/Mobile never drops connection
     }
 
     async function manualForceSync(silent = false) {
-      if (silent && Date.now() - lastLocalMutationAt < 12000) return;
+      if (silent && Date.now() - lastLocalMutationAt < 10000) return;
       const code = currentSession.schoolCode || settings.schoolCode || 'NAJRAN-101';
       const pill = document.getElementById('sync-status-pill');
       if (!silent && pill) {
@@ -1864,7 +1837,7 @@
           playNotificationBeep();
           showToast('تم استلام تحديث جديد تلقائياً!');
         } else if (!silent) {
-          showToast(`تمت المزامنة بنجاح (${records.length} سجل | ${studentsDB.length} طالب)`);
+          showToast(`تمت المزامنة (${res.source === 'cloud' ? 'سحابي متصل' : 'محلي'}) - ${records.length} سجل`);
         }
       }
 
@@ -1880,7 +1853,7 @@
         if (currentSession.loggedIn && !isSyncingNow && document.visibilityState === 'visible') {
           manualForceSync(true);
         }
-      }, 3000);
+      }, 3500);
     }
 
     async function fetchSchoolStateFromCloud(code, silent = false) {
@@ -1897,17 +1870,52 @@
       let mergedExcel = localData ? localData.excelLinkInfo : null;
       let gotCloud = false;
 
-      // Real-Time Stream (ntfy.sh - reliable cross-device CORS-enabled JSON stream)
+      // Parallel fetch from both dweet.io (open CORS JSON API) & ntfy.sh
+      const [dwEvRes, dwMtRes, ntEvRes, ntMtRes] = await Promise.all([
+        fetchWithTimeout(`${keys.dweetGet}?t=${Date.now()}`, { method: 'GET' }, 4500).catch(() => null),
+        fetchWithTimeout(`${keys.dweetMetaGet}?t=${Date.now()}`, { method: 'GET' }, 4500).catch(() => null),
+        fetchWithTimeout(`${keys.ntfyGet}&t=${Date.now()}`, { method: 'GET' }, 4500).catch(() => null),
+        fetchWithTimeout(`${keys.ntfyMetaGet}&t=${Date.now()}`, { method: 'GET' }, 4500).catch(() => null)
+      ]);
+
+      const allPackets = [];
+
+      // Parse dweet.io packets
       try {
-        const [evRes, mtRes] = await Promise.all([
-          fetchWithTimeout(`${keys.eventsGet}&t=${Date.now()}`, { method: 'GET', cache: 'no-store' }, 5000).catch(() => null),
-          fetchWithTimeout(`${keys.metaGet}&t=${Date.now()}`, { method: 'GET', cache: 'no-store' }, 5000).catch(() => null)
-        ]);
+        if (dwEvRes && dwEvRes.ok) {
+          const j = await dwEvRes.json();
+          if (j && j.this === 'succeeded' && Array.isArray(j.with)) {
+            j.with.reverse().forEach(item => {
+              if (item && item.content) allPackets.push(item.content);
+            });
+          }
+        }
+      } catch (e) {}
 
-        const evMsgs = (evRes && evRes.ok) ? parseRawPackets(await evRes.text()) : [];
-        const mtMsgs = (mtRes && mtRes.ok) ? parseRawPackets(await mtRes.text()) : [];
-        const msgs = [...mtMsgs, ...evMsgs];
+      try {
+        if (dwMtRes && dwMtRes.ok) {
+          const j = await dwMtRes.json();
+          if (j && j.this === 'succeeded' && Array.isArray(j.with) && j.with[0] && j.with[0].content) {
+            allPackets.push(j.with[0].content);
+          }
+        }
+      } catch (e) {}
 
+      // Parse ntfy.sh packets
+      try {
+        if (ntEvRes && ntEvRes.ok) {
+          allPackets.push(...parseRawPackets(await ntEvRes.text()));
+        }
+      } catch (e) {}
+
+      try {
+        if (ntMtRes && ntMtRes.ok) {
+          allPackets.push(...parseRawPackets(await ntMtRes.text()));
+        }
+      } catch (e) {}
+
+      if (allPackets.length > 0) {
+        gotCloud = true;
         let streamRecords = [];
         let sigMap = new Map();
         let streamStudents = [];
@@ -1915,8 +1923,8 @@
         let latestExcelInfo = null;
         let clearedAt = 0;
 
-        msgs.forEach(m => {
-          if (!m) return;
+        allPackets.forEach(m => {
+          if (!m || typeof m !== 'object') return;
           if (m.clearedAt && m.clearedAt > clearedAt) {
             clearedAt = m.clearedAt;
             streamRecords = [];
@@ -1945,17 +1953,14 @@
           }
         });
 
-        if (msgs.length > 0) {
-          gotCloud = true;
-          if (clearedAt > 0) {
-            mergedRecords = mergedRecords.filter(r => (r.createdAt || 0) > clearedAt);
-          }
-          mergedRecords = mergeRecordsSafely(mergedRecords, streamRecords);
-          if (streamStudents.length > 0) mergedStudents = streamStudents;
-          if (latestSettings) mergedSettings = { ...mergedSettings, ...latestSettings };
-          if (latestExcelInfo !== null) mergedExcel = latestExcelInfo;
+        if (clearedAt > 0) {
+          mergedRecords = mergedRecords.filter(r => (r.createdAt || 0) > clearedAt);
         }
-      } catch (e) {}
+        mergedRecords = mergeRecordsSafely(mergedRecords, streamRecords);
+        if (streamStudents.length > 0) mergedStudents = streamStudents;
+        if (latestSettings) mergedSettings = { ...mergedSettings, ...latestSettings };
+        if (latestExcelInfo !== null) mergedExcel = latestExcelInfo;
+      }
 
       if (gotCloud) {
         const combined = {
@@ -1977,17 +1982,21 @@
       return { data: null, source: 'none' };
     }
 
-    async function postCloudChunk(url, payloadObj) {
-      try {
-        const res = await fetchWithTimeout(url, {
+    async function postDualCloud(dweetUrl, ntfyUrl, payloadObj) {
+      const jsonStr = JSON.stringify(payloadObj);
+      const [r1, r2] = await Promise.all([
+        fetchWithTimeout(dweetUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: jsonStr
+        }, 4500).catch(() => null),
+        fetchWithTimeout(ntfyUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-          body: JSON.stringify(payloadObj)
-        }, 4500);
-        return res && res.ok;
-      } catch (e) {
-        return false;
-      }
+          body: jsonStr
+        }, 4500).catch(() => null)
+      ]);
+      return (r1 && r1.ok) || (r2 && r2.ok);
     }
 
     function compressSignatureForCloud(sigDataUrl) {
@@ -2022,25 +2031,22 @@
       let anyOk = false;
       try {
         if (changedRecord) {
-          // Send ultra-lightweight record (< 700 bytes) first so mobile/laptop receives it instantly
           const ultraLightRec = { ...changedRecord, guardianSig: '' };
-          const ok = await postCloudChunk(keys.eventsPost, {
+          const ok = await postDualCloud(keys.dweetPost, keys.ntfyPost, {
             rec: ultraLightRec,
             ts: nowTs
           });
           if (ok) anyOk = true;
 
-          // Send compact signature separately so size limit is never exceeded
           if (changedRecord.guardianSig && changedRecord.guardianSig.length < 3500) {
-            await postCloudChunk(keys.eventsPost, {
+            await postDualCloud(keys.dweetPost, keys.ntfyPost, {
               sigFor: changedRecord.id,
               sigData: changedRecord.guardianSig,
               ts: nowTs
             });
           }
         } else {
-          // Full sync: push metadata to meta channel and all records to events channel
-          const metaOk = await postCloudChunk(keys.metaPost, {
+          const metaOk = await postDualCloud(keys.dweetMetaPost, keys.ntfyMetaPost, {
             set: settings,
             exInfo: excelLinkInfo,
             ts: nowTs
@@ -2048,15 +2054,15 @@
           if (metaOk) anyOk = true;
 
           if (extraMeta.clearedAt) {
-            await postCloudChunk(keys.eventsPost, { clearedAt: extraMeta.clearedAt, ts: nowTs });
+            await postDualCloud(keys.dweetPost, keys.ntfyPost, { clearedAt: extraMeta.clearedAt, ts: nowTs });
           }
 
           for (let i = 0; i < records.length; i++) {
             const ultraLightRec = { ...records[i], guardianSig: '' };
-            const ok = await postCloudChunk(keys.eventsPost, { rec: ultraLightRec, ts: nowTs });
+            const ok = await postDualCloud(keys.dweetPost, keys.ntfyPost, { rec: ultraLightRec, ts: nowTs });
             if (ok) anyOk = true;
             if (records[i].guardianSig && records[i].guardianSig.length < 3500) {
-              await postCloudChunk(keys.eventsPost, {
+              await postDualCloud(keys.dweetPost, keys.ntfyPost, {
                 sigFor: records[i].id,
                 sigData: records[i].guardianSig,
                 ts: nowTs
@@ -2067,7 +2073,7 @@
           if (studentsDB.length > 0 && studentsDB.length <= 450) {
             for (let i = 0; i < studentsDB.length; i += 10) {
               const sBatch = studentsDB.slice(i, i + 10);
-              await postCloudChunk(keys.metaPost, { studs: sBatch, ts: nowTs });
+              await postDualCloud(keys.dweetMetaPost, keys.ntfyMetaPost, { studs: sBatch, ts: nowTs });
             }
           }
         }
