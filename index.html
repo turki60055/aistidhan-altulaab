@@ -1618,36 +1618,9 @@
             <i class="fa-brands fa-whatsapp"></i> إرسال رابط الجوال عبر واتساب
           </button>
         </div>
-      </div>
-
-      <div class="settings-section excel-box">
-        <h4><i class="fa-solid fa-file-excel text-success"></i> استيراد وتثبيت بيانات الطلاب من ملف Excel</h4>
-        <p class="hint mb-2">
-          1. حمّل قالب الإكسل الفارغ، ثم عبّئ الأعمدة: <strong>(اسم الطالب، الرقم الأكاديمي، الصف، الفصل، اسم ولي الأمر، جوال ولي الأمر)</strong>.<br/>
-          2. ارفع الملف هنا ليتم تثبيته وربطه بشكل دائم بالنظام حتى تقوم بفك الارتباط يدوياً.
-        </p>
-        <div class="excel-actions" id="excel-unlinked-actions">
-          <button type="button" class="btn btn-success btn-sm" onclick="downloadStudentTemplate()">
-            <i class="fa-solid fa-download"></i> تنزيل قالب Excel للتعبئة
-          </button>
-          <label class="btn btn-primary btn-sm" style="cursor:pointer;">
-            <i class="fa-solid fa-link"></i> ربط ملف Excel الطلاب وتثبيته
-            <input type="file" id="excel-upload-input" accept=".xlsx,.xls,.csv" onchange="importStudentsExcel(event)" hidden />
-          </label>
-        </div>
-        <div id="excel-linked-banner" style="display:none;background:#dcfce7;border:1.5px solid #16a34a;border-radius:8px;padding:0.6rem 0.8rem;margin-bottom:0.65rem;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.45rem;">
-          <div style="font-size:0.8rem;color:#14532d;">
-            <i class="fa-solid fa-lock"></i> <strong>ملف Excel مرتبط وثابت حالياً:</strong>
-            <span id="linked-excel-filename" style="text-decoration:underline;"></span>
-            <small id="linked-excel-date" style="display:block;color:#166534;font-weight:600;"></small>
-          </div>
-          <button type="button" class="btn btn-danger btn-sm" onclick="unlinkStudentsExcel()">
-            <i class="fa-solid fa-link-slash"></i> فك الارتباط
-          </button>
-        </div>
-        <div class="db-status-bar">
-          <span>عدد الطلاب المحفوظين حالياً في النظام: <strong id="modal-students-count">0</strong> طالب</span>
-          <button type="button" id="btn-reset-sample-students" class="btn btn-outline btn-sm" onclick="resetSampleStudents()">استعادة بيانات تجريبية</button>
+        <div id="mobile-link-display-box" style="display:none;margin-top:0.55rem;background:#eff6ff;border:1px solid #93c5fd;border-radius:7px;padding:0.5rem;">
+          <label style="font-size:0.75rem;color:#1e3a8a;display:block;margin-bottom:0.25rem;">رابط الدخول السريع للجوال (تم تجهيزه - اضغط داخل المربع للنسخ):</label>
+          <input type="text" id="mobile-quick-url-field" readonly onclick="this.select();document.execCommand('copy');showToast('تم نسخ الرابط!');" style="font-size:0.74rem;direction:ltr;text-align:left;background:#fff;" />
         </div>
       </div>
 
@@ -1655,6 +1628,32 @@
         <h4><i class="fa-solid fa-database"></i> إدارة سجل الاستئذان</h4>
         <div class="flex-gap">
           <button type="button" id="btn-clear-records" class="btn btn-danger btn-sm" onclick="clearAllRecords()">مسح سجل الاستئذان فقط</button>
+        </div>
+      </div>
+
+      <div class="settings-section excel-box">
+        <h4><i class="fa-solid fa-file-excel"></i> ربط وتثبيت ملف بيانات الطلاب (Excel)</h4>
+        <div id="excel-linked-banner" style="display:none;justify-content:space-between;align-items:center;background:#dcfce7;border:1px solid #86efac;padding:0.55rem 0.7rem;border-radius:7px;margin-bottom:0.55rem;gap:0.5rem;flex-wrap:wrap;">
+          <div>
+            <strong style="color:#166534;font-size:0.8rem;"><i class="fa-solid fa-lock"></i> الملف المثبّت: <span id="linked-excel-filename"></span></strong>
+            <div id="linked-excel-date" style="font-size:0.72rem;color:#15803d;"></div>
+          </div>
+          <button type="button" class="btn btn-danger btn-sm" onclick="unlinkStudentsExcel()">
+            <i class="fa-solid fa-link-slash"></i> فك الارتباط
+          </button>
+        </div>
+        <div id="excel-unlinked-actions" class="excel-actions">
+          <button type="button" class="btn btn-outline btn-sm" onclick="downloadStudentTemplate()">
+            <i class="fa-solid fa-download"></i> تحميل قالب Excel
+          </button>
+          <label class="btn btn-success btn-sm" style="cursor:pointer;">
+            <i class="fa-solid fa-file-import"></i> استيراد وتثبيت ملف الطلاب
+            <input type="file" accept=".xlsx,.xls,.csv" onchange="importStudentsExcel(event)" style="display:none;" />
+          </label>
+        </div>
+        <div class="db-status-bar">
+          <span>عدد الطلاب المسجلين حالياً: <strong id="modal-students-count">0</strong> طالب</span>
+          <button type="button" id="btn-reset-sample-students" class="btn btn-outline btn-sm" onclick="resetSampleStudents()">استعادة البيانات التجريبية</button>
         </div>
       </div>
 
@@ -2114,7 +2113,8 @@
       if (codeParam || (embeddedPayload && embeddedPayload.settings)) {
         const cleanCode = (codeParam || embeddedPayload.settings.schoolCode || 'NAJRAN-101').trim().toUpperCase();
         const keys = getStorageKeys(cleanCode);
-        document.getElementById('login-school-code').value = cleanCode;
+        const codeField = document.getElementById('login-school-code');
+        if (codeField) codeField.value = cleanCode;
         settings.schoolCode = cleanCode;
 
         if (blobParam) {
@@ -2123,62 +2123,90 @@
         }
 
         if (embeddedPayload) {
-          if (embeddedPayload.settings) settings = { ...settings, ...embeddedPayload.settings };
-          if (Array.isArray(embeddedPayload.records)) records = mergeRecordsSafely(records, embeddedPayload.records);
-          if (Array.isArray(embeddedPayload.studentsDB) && embeddedPayload.studentsDB.length > 0) studentsDB = embeddedPayload.studentsDB;
-          if (embeddedPayload.excelLinkInfo !== undefined) excelLinkInfo = embeddedPayload.excelLinkInfo;
+          applyLoadedSchoolData(embeddedPayload, cleanCode);
         }
+        if (dPin) settings.deputyPin = normalizeDigits(dPin);
+        if (aPin) settings.adminPin = normalizeDigits(aPin);
 
-        if (dPin) settings.deputyPin = dPin;
-        if (aPin) settings.adminPin = aPin;
+        try {
+          localStorage.setItem(keys.local, JSON.stringify({
+            records,
+            studentsDB,
+            excelLinkInfo,
+            settings,
+            updatedAt: Date.now()
+          }));
+        } catch (e) {}
 
-        localStorage.setItem(keys.local, JSON.stringify({
-          records,
-          studentsDB,
-          excelLinkInfo,
-          settings,
-          updatedAt: Date.now()
-        }));
-      }
-
-      if (roleParam === 'admin' || roleParam === 'deputy') {
-        selectLoginRole(roleParam);
+        if (roleParam === 'admin' || roleParam === 'deputy') {
+          selectLoginRole(roleParam);
+        }
       }
     }
 
-    async function buildSyncedMobileUrl() {
-      await saveAllSchoolState();
-      const baseUrl = window.location.href.split('?')[0].split('#')[0];
+    function buildSyncedMobileUrlSync() {
+      const code = (currentSession.schoolCode || settings.schoolCode || 'NAJRAN-101').trim().toUpperCase();
+      const keys = getStorageKeys(code);
+      if (!activeCloudBlobId) {
+        activeCloudBlobId = localStorage.getItem(keys.blobKey) || '';
+      }
+
+      let baseUrl = window.location.href.split('?')[0].split('#')[0];
+      if (!baseUrl || baseUrl === 'about:srcdoc' || baseUrl.startsWith('blob:')) {
+        baseUrl = (document.referrer && document.referrer.startsWith('http')) ? document.referrer.split('?')[0].split('#')[0] : window.location.origin;
+      }
+
       const snapshot = {
-        settings,
+        settings: { ...settings, schoolCode: code },
         excelLinkInfo,
-        studentsDB: studentsDB.slice(0, 120),
-        records: records.slice(0, 25).map(r => ({ ...r, guardianSig: '' }))
+        studentsDB: studentsDB.slice(0, 60),
+        records: records.slice(0, 15).map(r => ({ ...r, guardianSig: '' }))
       };
       const packed = encodeURIComponent(encodeSyncPayload(snapshot));
       const bidQuery = activeCloudBlobId ? `&bid=${encodeURIComponent(activeCloudBlobId)}` : '';
-      return `${baseUrl}?school=${encodeURIComponent(settings.schoolCode)}&role=admin&dp=${encodeURIComponent(settings.deputyPin)}&ap=${encodeURIComponent(settings.adminPin)}${bidQuery}#sync=${packed}`;
+      return `${baseUrl}?school=${encodeURIComponent(code)}&role=admin&dp=${encodeURIComponent(settings.deputyPin)}&ap=${encodeURIComponent(settings.adminPin)}${bidQuery}#sync=${packed}`;
     }
 
-    async function copyMobileQuickLink() {
-      const quickUrl = await buildSyncedMobileUrl();
-      const ta = document.createElement('textarea');
-      ta.value = quickUrl;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand('copy');
-        showToast('تم نسخ رابط الجوال المزامَن! أرسله للجوال وافتحه لتظهر كافة البيانات فوراً.');
-      } catch (e) {
-        showToast('تعذر النسخ التلقائي، استخدم زر واتساب.');
+    function copyMobileQuickLink() {
+      const quickUrl = buildSyncedMobileUrlSync();
+      const box = document.getElementById('mobile-link-display-box');
+      const field = document.getElementById('mobile-quick-url-field');
+      if (box && field) {
+        box.style.display = 'block';
+        field.value = quickUrl;
+        field.focus();
+        field.select();
+        field.setSelectionRange(0, quickUrl.length);
       }
-      document.body.removeChild(ta);
+
+      let copied = false;
+      try {
+        copied = document.execCommand('copy');
+      } catch (e) {}
+
+      if (!copied) {
+        const ta = document.createElement('textarea');
+        ta.value = quickUrl;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '0';
+        ta.style.left = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try {
+          copied = document.execCommand('copy');
+        } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      saveAllSchoolState();
+      showToast(copied ? 'تم نسخ رابط الجوال المزامَن بنجاح! أرسله للجوال وافتحه.' : 'تم توليد الرابط في المربع الأزرق أعلاه، انسخه وأرسله للجوال.');
     }
 
-    async function shareMobileWhatsAppLink() {
-      const quickUrl = await buildSyncedMobileUrl();
+    function shareMobileWhatsAppLink() {
+      const quickUrl = buildSyncedMobileUrlSync();
+      saveAllSchoolState();
       const msg = encodeURIComponent(`رابط نظام استئذان الطلاب المزامَن (${settings.schoolName}) - رمز المدرسة: ${settings.schoolCode}\n${quickUrl}`);
       window.open(`https://wa.me/?text=${msg}`, '_blank');
     }
