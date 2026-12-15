@@ -2488,275 +2488,44 @@
 
   <script>
     const MINISTRY_LOGO = "https://imgg.io/images/2026/10/08/3a569384448cf40c2b220b57f6fb5653.png";
-    const CLOUD_TOPIC_PREFIX = "najran_perm_sync_v5_";
-    const MAX_NTFY_SAFE_BYTES = 3400; // ntfy.sh rejects messages larger than ~4096 bytes!
+    const CLOUD_TOPIC_PREFIX = "najran_perm_db_v6_";
+    const MAX_NTFY_SAFE_BYTES = 3500;
 
     let currentSession = JSON.parse(sessionStorage.getItem('school_perm_session')) || {
       loggedIn: false,
       role: 'deputy',
       schoolCode: 'NAJRAN-101',
-      userName: 'أ. فهد العتيبي'
+      userName: ''
     };
-
-    let selectedLoginRole = currentSession.role || 'deputy';
-    let pendingApprovalRecordId = null;
-
-    let settings = {
-      regionName: 'الإدارة العامة للتعليم بمنطقة نجران',
-      schoolName: 'مدرسة المغيرة بن شعبة المتوسطة والثانوية',
-      principalName: 'أ. جمال عبدالله عسيري',
-      adminName: 'أ. تركي محمد بالحارث',
-      deputyName: 'أ. فهد العتيبي',
-      recoveryEmail: '',
-      deputyPin: '1111',
-      adminPin: '2222'
-    };
+    let selectedLoginRole = 'deputy';
 
     let records = [];
     let studentsDB = [];
-    let excelLinkInfo = { isLinked: false, fileName: '', linkedAt: '' };
-
-    const ALL_GRADES = [
-      'رياض الأطفال - المستوى الأول',
-      'رياض الأطفال - المستوى الثاني',
-      'رياض الأطفال - المستوى الثالث',
-      'التمهيدي',
-      'الأول الابتدائي',
-      'الثاني الابتدائي',
-      'الثالث الابتدائي',
-      'الرابع الابتدائي',
-      'الخامس الابتدائي',
-      'السادس الابتدائي',
-      'الأول المتوسط',
-      'الثاني المتوسط',
-      'الثالث المتوسط',
-      'الأول الثانوي',
-      'الثاني الثانوي',
-      'الثالث الثانوي'
-    ];
-
-    const DEFAULT_CLASSES = ['1', '2', '3', '4'];
+    let excelLinkInfo = null;
+    let settings = {
+      schoolCode: 'NAJRAN-101',
+      regionName: 'الإدارة العامة للتعليم بمنطقة نجران',
+      schoolName: 'مدرسة المغيرة بن شعبة المتوسطة والثانوية',
+      principalName: 'أ. جمال عبدالله عسيري',
+      deputyName: 'أ. فهد العتيبي',
+      adminName: 'أ. تركي محمد بالحارث',
+      deputyPin: '1111',
+      adminPin: '2222',
+      recoveryEmail: ''
+    };
 
     const DEFAULT_STUDENTS = [
       { studentName: 'عبدالله محمد سعد القحطاني', academicId: '4470501', grade: 'الأول الثانوي', classSection: '1', guardianName: 'محمد سعد القحطاني', guardianPhone: '0550000001' },
-      { studentName: 'فهد خالد علي الشهراني', academicId: '4470502', grade: 'الثاني الثانوي', classSection: '2', guardianName: 'خالد علي الشهراني', guardianPhone: '0550000002' },
-      { studentName: 'سعود ناصر مسفر اليامي', academicId: '4470503', grade: 'الثالث الثانوي', classSection: '1', guardianName: 'ناصر مسفر اليامي', guardianPhone: '0550000003' }
+      { studentName: 'فهد خالد علي الشهراني', academicId: '4470502', grade: 'الأول الثانوي', classSection: '2', guardianName: 'خالد علي الشهراني', guardianPhone: '0550000002' },
+      { studentName: 'سعود عبدالعزيز محمد الشهري', academicId: '4470101', grade: 'الثاني الثانوي', classSection: '1', guardianName: 'عبدالعزيز محمد الشهري', guardianPhone: '0551234567' },
+      { studentName: 'تركي ناصر عبدالله الدوسري', academicId: '4470102', grade: 'الثالث الثانوي', classSection: '1', guardianName: 'ناصر عبدالله الدوسري', guardianPhone: '0509876543' }
     ];
 
     /* =========================================================
-       ELECTRONIC SIGNATURE PADS ENGINE
-       ========================================================= */
-    const sigPads = {};
-
-    function initSignaturePad(key, canvasId, placeholderId) {
-      const canvas = document.getElementById(canvasId);
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      const state = { canvas, ctx, drawing: false, hasStrokes: false, placeholderId };
-      sigPads[key] = state;
-
-      function getPos(e) {
-        const rect = canvas.getBoundingClientRect();
-        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-        return { x: clientX - rect.left, y: clientY - rect.top };
-      }
-
-      function startDraw(e) {
-        e.preventDefault();
-        state.drawing = true;
-        const pos = getPos(e);
-        ctx.beginPath();
-        ctx.moveTo(pos.x, pos.y);
-      }
-
-      function moveDraw(e) {
-        if (!state.drawing) return;
-        e.preventDefault();
-        const pos = getPos(e);
-        ctx.lineWidth = 2.4;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.strokeStyle = '#1d4ed8';
-        ctx.lineTo(pos.x, pos.y);
-        ctx.stroke();
-        if (!state.hasStrokes) {
-          state.hasStrokes = true;
-          const ph = document.getElementById(placeholderId);
-          if (ph) ph.style.display = 'none';
-        }
-      }
-
-      function endDraw() {
-        state.drawing = false;
-      }
-
-      canvas.addEventListener('mousedown', startDraw);
-      canvas.addEventListener('mousemove', moveDraw);
-      window.addEventListener('mouseup', endDraw);
-      canvas.addEventListener('touchstart', startDraw, { passive: false });
-      canvas.addEventListener('touchmove', moveDraw, { passive: false });
-      canvas.addEventListener('touchend', endDraw);
-    }
-
-    function resizeSingleCanvas(key) {
-      const state = sigPads[key];
-      if (!state || !state.canvas) return;
-      const rect = state.canvas.parentElement.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        state.canvas.width = rect.width;
-        state.canvas.height = rect.height;
-      }
-    }
-
-    function clearSignaturePad(key) {
-      const state = sigPads[key];
-      if (!state || !state.canvas) return;
-      resizeSingleCanvas(key);
-      state.ctx.clearRect(0, 0, state.canvas.width, state.canvas.height);
-      state.hasStrokes = false;
-      const ph = document.getElementById(state.placeholderId);
-      if (ph) ph.style.display = 'flex';
-    }
-
-    // Export signature as an ultra-lightweight SVG/Canvas PNG (< 900 bytes) so cloud sync never drops it!
-    function getSignatureDataURL(key) {
-      const state = sigPads[key];
-      if (!state || !state.hasStrokes) return '';
-      try {
-        const smallCanvas = document.createElement('canvas');
-        smallCanvas.width = 110;
-        smallCanvas.height = 38;
-        const sCtx = smallCanvas.getContext('2d');
-        sCtx.drawImage(state.canvas, 0, 0, smallCanvas.width, smallCanvas.height);
-        return smallCanvas.toDataURL('image/webp', 0.45);
-      } catch (e) {
-        return '';
-      }
-    }
-
-    function updateClock() {
-      const el = document.getElementById('live-clock');
-      if (el) {
-        el.textContent = new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      }
-    }
-
-    function showToast(msg) {
-      const container = document.getElementById('toast-container');
-      if (!container) return;
-      const toast = document.createElement('div');
-      toast.className = 'toast';
-      toast.innerHTML = `<i class="fa-solid fa-circle-info"></i> <span>${msg}</span>`;
-      container.appendChild(toast);
-      setTimeout(() => toast.remove(), 3600);
-    }
-
-    function playNotificationSound() {
-      try {
-        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(880, audioCtx.currentTime);
-        gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + 0.16);
-      } catch (e) {}
-    }
-
-    window.addEventListener('DOMContentLoaded', () => {
-      initSignaturePad('deputy', 'canvas-deputy-sig', 'placeholder-deputy');
-      initSignaturePad('admin', 'canvas-admin-sig', 'placeholder-admin');
-      initSignaturePad('guardian', 'canvas-guardian-sig', 'placeholder-guardian');
-      updateClock();
-      setInterval(updateClock, 1000);
-
-      // Apply URL quick-sync parameters if opened via mobile quick link
-      applyUrlConfigIfPresent();
-
-      if (currentSession.loggedIn) {
-        hydrateFromLocalFirst(currentSession.schoolCode);
-        initializeSchoolWorkspace(currentSession.schoolCode, currentSession.role, currentSession.userName);
-      } else {
-        selectLoginRole('deputy');
-      }
-    });
-
-    function hydrateFromLocalFirst(code) {
-      try {
-        const keys = getStorageKeys(code);
-        const localRaw = localStorage.getItem(keys.local);
-        if (!localRaw) return;
-        const localData = JSON.parse(localRaw);
-        if (localData.settings) settings = { ...settings, ...localData.settings };
-        if (Array.isArray(localData.records)) records = localData.records;
-        if (Array.isArray(localData.studentsDB)) studentsDB = localData.studentsDB;
-        if (localData.excelLinkInfo) excelLinkInfo = localData.excelLinkInfo;
-      } catch (e) {}
-    }
-
-    function applyUrlConfigIfPresent() {
-      try {
-        const params = new URLSearchParams(window.location.search);
-        const cfgParam = params.get('cfg');
-        if (!cfgParam) return;
-        const decoded = JSON.parse(decodeURIComponent(escape(atob(cfgParam))));
-        if (decoded && decoded.code) {
-          const code = String(decoded.code).toUpperCase();
-          document.getElementById('login-school-code').value = code;
-          const keys = getStorageKeys(code);
-          const existingRaw = localStorage.getItem(keys.local);
-          const existing = existingRaw ? JSON.parse(existingRaw) : {};
-          const mergedSettings = {
-            ...settings,
-            ...(existing.settings || {}),
-            ...(decoded.settings || {})
-          };
-          localStorage.setItem(keys.local, JSON.stringify({
-            ...existing,
-            settings: mergedSettings,
-            updatedAt: Date.now()
-          }));
-        }
-      } catch (e) {}
-    }
-
-    function copyMobileQuickLink() {
-      const code = document.getElementById('setting-school-code').value.trim().toUpperCase() || currentSession.schoolCode;
-      const miniCfg = {
-        code,
-        settings: {
-          regionName: document.getElementById('setting-region-name').value.trim() || settings.regionName,
-          schoolName: document.getElementById('setting-school-name').value.trim() || settings.schoolName,
-          principalName: document.getElementById('setting-principal-name').value.trim() || settings.principalName,
-          deputyName: document.getElementById('setting-deputy-name').value.trim() || settings.deputyName,
-          adminName: document.getElementById('setting-admin-name').value.trim() || settings.adminName,
-          deputyPin: document.getElementById('setting-deputy-pin').value.trim() || settings.deputyPin,
-          adminPin: document.getElementById('setting-admin-pin').value.trim() || settings.adminPin
-        }
-      };
-      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(miniCfg))));
-      const baseUrl = window.location.href.split('?')[0];
-      const fullLink = `${baseUrl}?cfg=${encodeURIComponent(encoded)}`;
-
-      const tempInput = document.createElement('textarea');
-      tempInput.value = fullLink;
-      document.body.appendChild(tempInput);
-      tempInput.select();
-      document.execCommand('copy');
-      document.body.removeChild(tempInput);
-
-      showToast('تم نسخ رابط الدخول السريع للجوال! أرسله عبر الواتساب وسيفتح على الجوال فوراً ببيانات مدرستك.');
-    }
-
-    /* =========================================================
-       LOGIN & REAL-TIME CLOUD SYNC ENGINE (AUTO-UPDATE)
+       LOGIN & REAL-TIME CLOUD SYNC ENGINE (TRUE JSON DOCUMENT DB)
        ========================================================= */
     let liveSyncInterval = null;
-    let lastKnownCloudTimestamp = 0;
+    let isSyncingNow = false;
 
     function selectLoginRole(role) {
       selectedLoginRole = role;
@@ -2769,11 +2538,12 @@
       const baseTopic = `${CLOUD_TOPIC_PREFIX}${safeCode.toLowerCase()}`;
       return {
         local: `school_perm_state_${safeCode}`,
-        // Use ?poll=1&since=24h so ntfy returns ALL cached messages from the last 24 hours reliably on iOS & Android
-        recordsPost: `https://ntfy.sh/${baseTopic}_rec`,
-        recordsGet: `https://ntfy.sh/${baseTopic}_rec/json?poll=1&since=24h`,
-        metaPost: `https://ntfy.sh/${baseTopic}_meta`,
-        metaGet: `https://ntfy.sh/${baseTopic}_meta/json?poll=1&since=24h`
+        blobIdMap: `school_perm_blob_${safeCode}`,
+        // Channel 1: Real persistent JSON document via jsonblob.com (stores full array + signatures + students permanently)
+        jsonBlobBase: `https://jsonblob.com/api/jsonBlob`,
+        // Channel 2: Pointer & live delta channel via ntfy.sh (shares the Blob ID & instant record updates across devices)
+        pointerPost: `https://ntfy.sh/${baseTopic}_ptr`,
+        pointerGet: `https://ntfy.sh/${baseTopic}_ptr/json?poll=1&since=all`
       };
     }
 
@@ -2785,7 +2555,7 @@
         .trim();
     }
 
-    function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
+    function fetchWithTimeout(url, options = {}, timeoutMs = 5500) {
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => reject(new Error('timeout')), timeoutMs);
         fetch(url, options)
@@ -2841,6 +2611,26 @@
       return messages;
     }
 
+    async function resolveCloudBlobId(code) {
+      const keys = getStorageKeys(code);
+      let localBlobId = localStorage.getItem(keys.blobIdMap) || '';
+      try {
+        const res = await fetchWithTimeout(`${keys.pointerGet}&t=${Date.now()}`, { method: 'GET', cache: 'no-store' }, 4000);
+        if (res && res.ok) {
+          const msgs = parseNtfyStream(await res.text());
+          for (let i = msgs.length - 1; i >= 0; i--) {
+            if (msgs[i] && msgs[i].blobId) {
+              localBlobId = msgs[i].blobId;
+              localStorage.setItem(keys.blobIdMap, localBlobId);
+              return { blobId: localBlobId, ptrMsgs: msgs };
+            }
+          }
+          return { blobId: localBlobId, ptrMsgs: msgs };
+        }
+      } catch (e) {}
+      return { blobId: localBlobId, ptrMsgs: [] };
+    }
+
     async function fetchSchoolStateFromCloud(code, silent = false) {
       const keys = getStorageKeys(code);
       let localData = null;
@@ -2850,52 +2640,54 @@
       } catch (e) {}
 
       try {
-        const [recRes, metaRes] = await Promise.all([
-          fetchWithTimeout(`${keys.recordsGet}&t=${Date.now()}`, { method: 'GET', cache: 'no-store' }, silent ? 4200 : 3500).catch(() => null),
-          fetchWithTimeout(`${keys.metaGet}&t=${Date.now()}`, { method: 'GET', cache: 'no-store' }, silent ? 4200 : 3500).catch(() => null)
-        ]);
+        const { blobId, ptrMsgs } = await resolveCloudBlobId(code);
+        let cloudDoc = null;
 
-        let cloudRecords = [];
-        let gotCloudRec = false;
-        if (recRes && recRes.ok) {
-          const recMsgs = parseNtfyStream(await recRes.text());
-          recMsgs.forEach(msg => {
-            if (Array.isArray(msg.records)) {
-              gotCloudRec = true;
-              cloudRecords = mergeRecordsSafely(cloudRecords, msg.records);
-            } else if (msg.singleRecord && msg.singleRecord.id) {
-              gotCloudRec = true;
-              cloudRecords = mergeRecordsSafely(cloudRecords, [msg.singleRecord]);
-            }
-          });
-        }
+        // 1. Fetch full persistent JSON database from jsonblob.com if blobId exists
+        if (blobId) {
+          const blobRes = await fetchWithTimeout(`${keys.jsonBlobBase}/${blobId}?t=${Date.now()}`, {
+            method: 'GET',
+            headers: { 'Accept': 'application/json' },
+            cache: 'no-store'
+          }, silent ? 4500 : 4000).catch(() => null);
 
-        let latestMeta = null;
-        if (metaRes && metaRes.ok) {
-          const metaMsgs = parseNtfyStream(await metaRes.text());
-          for (let i = metaMsgs.length - 1; i >= 0; i--) {
-            if (metaMsgs[i] && metaMsgs[i].settings) {
-              latestMeta = metaMsgs[i];
-              break;
-            }
+          if (blobRes && blobRes.ok) {
+            cloudDoc = await blobRes.json();
           }
         }
 
-        if (gotCloudRec || latestMeta) {
-          const mergedRecords = mergeRecordsSafely(
+        // 2. Also collect any instant delta records sent over pointer channel
+        let deltaRecords = [];
+        let latestPtrSettings = null;
+        ptrMsgs.forEach(m => {
+          if (m && m.deltaRecord && m.deltaRecord.id) {
+            deltaRecords = mergeRecordsSafely(deltaRecords, [m.deltaRecord]);
+          }
+          if (m && m.settings) {
+            latestPtrSettings = m.settings;
+          }
+        });
+
+        if (cloudDoc || deltaRecords.length > 0 || latestPtrSettings) {
+          let mergedRecords = mergeRecordsSafely(
             localData ? localData.records : records,
-            cloudRecords
+            cloudDoc && Array.isArray(cloudDoc.records) ? cloudDoc.records : []
           );
-          const mergedStudents = (latestMeta && Array.isArray(latestMeta.studentsDB) && latestMeta.studentsDB.length > 0)
-            ? latestMeta.studentsDB
+          mergedRecords = mergeRecordsSafely(mergedRecords, deltaRecords);
+
+          const mergedStudents = (cloudDoc && Array.isArray(cloudDoc.studentsDB) && cloudDoc.studentsDB.length > 0)
+            ? cloudDoc.studentsDB
             : (localData && localData.studentsDB ? localData.studentsDB : studentsDB);
+
           const mergedSettings = {
             ...settings,
             ...(localData ? localData.settings : {}),
-            ...(latestMeta && latestMeta.settings ? latestMeta.settings : {})
+            ...(cloudDoc && cloudDoc.settings ? cloudDoc.settings : {}),
+            ...(latestPtrSettings || {})
           };
-          const mergedExcelInfo = (latestMeta && latestMeta.excelLinkInfo)
-            ? latestMeta.excelLinkInfo
+
+          const mergedExcelInfo = (cloudDoc && cloudDoc.excelLinkInfo)
+            ? cloudDoc.excelLinkInfo
             : (localData ? localData.excelLinkInfo : excelLinkInfo);
 
           const combined = {
@@ -2917,45 +2709,10 @@
       return { data: null, source: 'none' };
     }
 
-    async function postSafeNtfyPayload(url, obj) {
-      let bodyStr = JSON.stringify(obj);
-      // Guarantee payload stays strictly below ntfy.sh 4096-byte UTF-8 byte cap!
-      const encoder = new TextEncoder();
-      if (encoder.encode(bodyStr).length > MAX_NTFY_SAFE_BYTES && obj.singleRecord) {
-        const slim = {
-          singleRecord: {
-            ...obj.singleRecord,
-            deputySig: '',
-            adminSig: '',
-            guardianSig: ''
-          },
-          updatedAt: obj.updatedAt
-        };
-        bodyStr = JSON.stringify(slim);
-      }
-      if (encoder.encode(bodyStr).length > MAX_NTFY_SAFE_BYTES && obj.studentsDB) {
-        let count = obj.studentsDB.length;
-        while (count > 0 && encoder.encode(bodyStr).length > MAX_NTFY_SAFE_BYTES) {
-          count = Math.floor(count / 2);
-          bodyStr = JSON.stringify({
-            settings: obj.settings,
-            excelLinkInfo: obj.excelLinkInfo,
-            studentsDB: obj.studentsDB.slice(0, count),
-            updatedAt: obj.updatedAt
-          });
-        }
-      }
-      return fetchWithTimeout(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'text/plain;charset=UTF-8',
-          'Cache': 'yes'
-        },
-        body: bodyStr
-      }, 5000);
-    }
-
     async function saveAllSchoolState(changedRecord = null) {
+      if (isSyncingNow && !changedRecord) return;
+      isSyncingNow = true;
+
       const code = currentSession.schoolCode || 'NAJRAN-101';
       const keys = getStorageKeys(code);
       const pill = document.getElementById('sync-status-pill');
@@ -2978,38 +2735,83 @@
       }
 
       try {
-        const tasks = [];
-        if (changedRecord) {
-          // Send the exact changed/new record individually (< 2.5KB) so ntfy NEVER rejects it!
-          tasks.push(postSafeNtfyPayload(keys.recordsPost, {
-            singleRecord: changedRecord,
-            updatedAt: nowTs
-          }));
-        } else {
-          // Push each recent record individually so ALL of them reach the mobile device without hitting size limits!
-          const recentList = records.slice(0, 20);
-          for (const rec of recentList) {
-            tasks.push(postSafeNtfyPayload(keys.recordsPost, {
-              singleRecord: rec,
-              updatedAt: nowTs
-            }));
+        // Step 1: Discover existing shared Blob ID across devices so Laptop & Mobile write to the EXACT SAME JSON file!
+        let { blobId } = await resolveCloudBlobId(code);
+        let blobSavedOk = false;
+
+        if (blobId) {
+          // Pull latest before writing so we never overwrite a record added by the other device
+          const existingRes = await fetchWithTimeout(`${keys.jsonBlobBase}/${blobId}?t=${nowTs}`, {
+            method: 'GET',
+            headers: { 'Accept': 'application/json' }
+          }, 3500).catch(() => null);
+
+          if (existingRes && existingRes.ok) {
+            const remoteDoc = await existingRes.json();
+            if (remoteDoc && Array.isArray(remoteDoc.records)) {
+              records = mergeRecordsSafely(records, remoteDoc.records);
+              fullPayload.records = records;
+              localStorage.setItem(keys.local, JSON.stringify(fullPayload));
+            }
+          }
+
+          const putRes = await fetchWithTimeout(`${keys.jsonBlobBase}/${blobId}`, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify(fullPayload)
+          }, 5500).catch(() => null);
+
+          if (putRes && putRes.ok) blobSavedOk = true;
+        }
+
+        if (!blobSavedOk) {
+          // Create a new persistent JSONBlob document and broadcast its ID on the pointer channel
+          const postRes = await fetchWithTimeout(keys.jsonBlobBase, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify(fullPayload)
+          }, 5500).catch(() => null);
+
+          if (postRes && (postRes.ok || postRes.status === 201)) {
+            const loc = postRes.headers.get('Location') || postRes.headers.get('X-jsonblob') || '';
+            const extractedId = loc.split('/').pop().trim();
+            if (extractedId) {
+              blobId = extractedId;
+              localStorage.setItem(keys.blobIdMap, blobId);
+              blobSavedOk = true;
+            }
           }
         }
 
-        // Send settings + student list on separate metadata channel
-        tasks.push(postSafeNtfyPayload(keys.metaPost, {
+        // Step 2: Broadcast pointer + lightweight delta record on ntfy channel so mobile discovers the exact Blob ID immediately
+        const pointerBody = JSON.stringify({
+          blobId: blobId || '',
           settings,
-          excelLinkInfo,
-          studentsDB: studentsDB.slice(0, 30),
+          deltaRecord: changedRecord ? {
+            ...changedRecord,
+            deputySig: '',
+            adminSig: '',
+            guardianSig: ''
+          } : null,
           updatedAt: nowTs
-        }));
+        });
 
-        const results = await Promise.all(tasks);
-        const anyOk = results.some(r => r && r.ok);
+        const ptrRes = await fetchWithTimeout(keys.pointerPost, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+          body: pointerBody
+        }, 4000).catch(() => null);
 
+        const anyOk = blobSavedOk || (ptrRes && ptrRes.ok);
         if (pill) {
           if (anyOk) {
-            pill.style.borderColor = 'rgba(52, 211, 153, 0.9)';
+            pill.style.borderColor = 'rgba(52, 211, 153, 0.95)';
             pill.innerHTML = `<i class="fa-solid fa-cloud-check"></i> <span>${code} (متزامن)</span>`;
           } else {
             pill.style.borderColor = 'rgba(251, 191, 36, 0.9)';
@@ -3021,199 +2823,145 @@
           pill.style.borderColor = 'rgba(251, 191, 36, 0.9)';
           pill.innerHTML = `<i class="fa-solid fa-rotate"></i> <span>${code}</span>`;
         }
+      } finally {
+        isSyncingNow = false;
+        refreshAllViews();
       }
-      refreshAllViews();
     }
 
     async function manualForceSync() {
-      if (!currentSession.loggedIn) return;
       const pill = document.getElementById('sync-status-pill');
-      if (pill) pill.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>مزامنة...</span>`;
-      // First push local records so laptop uploads any unsent records, then pull from cloud
+      if (pill) pill.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>جاري التحديث...</span>`;
       await saveAllSchoolState();
-      const res = await fetchSchoolStateFromCloud(currentSession.schoolCode, false);
-      if (res && res.data) {
-        records = res.data.records || records;
-        if (res.data.studentsDB && res.data.studentsDB.length > 0) studentsDB = res.data.studentsDB;
-        if (res.data.settings) settings = { ...settings, ...res.data.settings };
-        if (res.data.excelLinkInfo) excelLinkInfo = res.data.excelLinkInfo;
-        applySettingsUI();
-        populateGrades();
-        refreshAllViews();
-        showToast(res.source === 'cloud' ? `تمت المزامنة بنجاح! (${records.length} سجل)` : 'تم التحديث من الذاكرة المحلية');
+      const cloudRes = await fetchSchoolStateFromCloud(currentSession.schoolCode, true);
+      if (cloudRes && cloudRes.data) {
+        applyLoadedState(cloudRes.data);
       }
-      if (pill) pill.innerHTML = `<i class="fa-solid fa-rotate"></i> <span>${currentSession.schoolCode}</span>`;
+      showToast('تمت المزامنة الفورية مع السحابة بنجاح');
+    }
+
+    function applyLoadedState(data) {
+      if (!data) return;
+      if (Array.isArray(data.records)) {
+        records = mergeRecordsSafely(records, data.records);
+      }
+      if (Array.isArray(data.studentsDB) && data.studentsDB.length > 0) {
+        studentsDB = data.studentsDB;
+      }
+      if (data.excelLinkInfo) {
+        excelLinkInfo = data.excelLinkInfo;
+      }
+      if (data.settings) {
+        settings = { ...settings, ...data.settings };
+      }
+      populateGrades();
+      applySettingsUI();
+      refreshAllViews();
     }
 
     function startLiveAutoSync() {
       if (liveSyncInterval) clearInterval(liveSyncInterval);
-
-      const syncNow = async () => {
-        if (!currentSession.loggedIn) return;
-        const code = currentSession.schoolCode;
-        const prevPendingCount = records.filter(r => r.status === 'pending').length;
-        const prevApprovedCount = records.filter(r => r.status === 'approved').length;
-        const prevRejectedCount = records.filter(r => r.status === 'rejected').length;
-        const prevSignatureStr = JSON.stringify(
-          records.map(x => `${x.id}:${x.status}:${x.exitTime}:${Boolean(x.adminSig)}`)
-        );
-
-        const res = await fetchSchoolStateFromCloud(code, true);
-        if (res && res.data) {
-          const newRecords = res.data.records || [];
-          const newPendingCount = newRecords.filter(r => r.status === 'pending').length;
-          const newApprovedCount = newRecords.filter(r => r.status === 'approved').length;
-          const newRejectedCount = newRecords.filter(r => r.status === 'rejected').length;
-          const newSignatureStr = JSON.stringify(
-            newRecords.map(x => `${x.id}:${x.status}:${x.exitTime}:${Boolean(x.adminSig)}`)
-          );
-
-          if (newSignatureStr !== prevSignatureStr) {
+      liveSyncInterval = setInterval(async () => {
+        if (!currentSession.loggedIn || isSyncingNow) return;
+        const prevJSON = JSON.stringify(records.map(r => r.id + '_' + r.status + '_' + (r.exitTime || '')));
+        const cloudRes = await fetchSchoolStateFromCloud(currentSession.schoolCode, true);
+        if (cloudRes && cloudRes.data) {
+          const newRecords = mergeRecordsSafely(records, cloudRes.data.records || []);
+          const nextJSON = JSON.stringify(newRecords.map(r => r.id + '_' + r.status + '_' + (r.exitTime || '')));
+          if (prevJSON !== nextJSON) {
             records = newRecords;
-            if (res.data.studentsDB && res.data.studentsDB.length > 0) {
-              studentsDB = res.data.studentsDB;
+            if (Array.isArray(cloudRes.data.studentsDB) && cloudRes.data.studentsDB.length > 0) {
+              studentsDB = cloudRes.data.studentsDB;
+              populateGrades();
             }
-            if (res.data.settings) {
-              settings = { ...settings, ...res.data.settings };
+            if (cloudRes.data.settings) {
+              settings = { ...settings, ...cloudRes.data.settings };
+              applySettingsUI();
             }
-            if (res.data.excelLinkInfo) {
-              excelLinkInfo = res.data.excelLinkInfo;
-            }
-            applySettingsUI();
-            populateGrades();
+            playNotificationSound();
+            showToast('تم تحديث البيانات تلقائياً من السحابة');
             refreshAllViews();
-
-            if (newApprovedCount > prevApprovedCount) {
-              playNotificationSound();
-              const latestApproved = newRecords.find(r => r.status === 'approved');
-              showToast(`تم اعتماد خروج الطالب (${latestApproved ? latestApproved.studentName : ''}) من قبل الموظف الإداري!`);
-            } else if (newRejectedCount > prevRejectedCount) {
-              playNotificationSound();
-              showToast('تم تحديث حالة أحد الطلبات (مرفوض) من الموظف الإداري.');
-            } else if (newPendingCount > prevPendingCount) {
-              playNotificationSound();
-              showToast('وصل طلب استئذان جديد بانتظار الاعتماد!');
-            }
           }
         }
-      };
-
-      // Poll every 3 seconds for real-time updates
-      liveSyncInterval = setInterval(syncNow, 3000);
-      window.addEventListener('focus', syncNow);
-      window.addEventListener('storage', (e) => {
-        const keys = getStorageKeys(currentSession.schoolCode);
-        if (e.key === keys.local && e.newValue) {
-          try {
-            const parsed = JSON.parse(e.newValue);
-            if (Array.isArray(parsed.records)) {
-              records = parsed.records;
-              refreshAllViews();
-            }
-          } catch (err) {}
-        }
-      });
-      document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) syncNow();
-      });
+      }, 4500);
     }
 
     async function handleLogin(e) {
       e.preventDefault();
+      const codeInput = document.getElementById('login-school-code').value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      const userNameInput = document.getElementById('login-user-name').value.trim();
+      const pinInput = normalizeDigits(document.getElementById('login-pin').value);
       const btn = document.getElementById('login-submit-btn');
-      const origBtnHtml = btn ? btn.innerHTML : '';
-      if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري الدخول...';
+
+      if (!codeInput) {
+        alert('يرجى إدخال رمز المدرسة الخاص.');
+        return;
       }
 
-      try {
-        const code = normalizeDigits(document.getElementById('login-school-code').value).toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'NAJRAN-101';
-        const userNameInput = document.getElementById('login-user-name').value.trim();
-        const pinInput = normalizeDigits(document.getElementById('login-pin').value);
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري جلب بيانات المدرسة...`;
 
-        let targetSettings = {
-          regionName: 'الإدارة العامة للتعليم بمنطقة نجران',
-          schoolName: 'مدرسة المغيرة بن شعبة المتوسطة والثانوية',
-          principalName: 'أ. جمال عبدالله عسيري',
-          adminName: 'أ. تركي محمد بالحارث',
-          deputyName: 'أ. فهد العتيبي',
-          recoveryEmail: '',
-          deputyPin: '1111',
-          adminPin: '2222'
-        };
-
-        const result = await fetchSchoolStateFromCloud(code);
-        const cloudState = result.data;
-
-        if (cloudState) {
-          if (cloudState.settings) targetSettings = { ...targetSettings, ...cloudState.settings };
-          settings = targetSettings;
-          if (Array.isArray(cloudState.records)) records = cloudState.records;
-          if (Array.isArray(cloudState.studentsDB)) studentsDB = cloudState.studentsDB;
-          if (cloudState.excelLinkInfo) excelLinkInfo = cloudState.excelLinkInfo;
-        } else {
-          settings = targetSettings;
-        }
-
-        const expectedPin = normalizeDigits(
-          selectedLoginRole === 'deputy' ? settings.deputyPin : settings.adminPin
-        );
-
-        if (pinInput !== expectedPin) {
-          showToast('رمز الدخول السري (PIN) غير صحيح! تأكد من الرمز أو افتح رابط الدخول السريع من جهاز الوكيل.');
-          return;
-        }
-
-        const resolvedName = userNameInput || (selectedLoginRole === 'deputy' ? settings.deputyName : settings.adminName);
-        initializeSchoolWorkspace(code, selectedLoginRole, resolvedName);
-      } catch (err) {
-        showToast('حدث خطأ أثناء الدخول، يرجى المحاولة مرة أخرى.');
-      } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.innerHTML = origBtnHtml;
-        }
+      const cloudRes = await fetchSchoolStateFromCloud(codeInput, false);
+      if (cloudRes && cloudRes.data) {
+        if (cloudRes.data.settings) settings = { ...settings, ...cloudRes.data.settings };
+        if (Array.isArray(cloudRes.data.records)) records = cloudRes.data.records;
+        if (Array.isArray(cloudRes.data.studentsDB) && cloudRes.data.studentsDB.length > 0) studentsDB = cloudRes.data.studentsDB;
+        if (cloudRes.data.excelLinkInfo) excelLinkInfo = cloudRes.data.excelLinkInfo;
       }
-    }
 
-    async function initializeSchoolWorkspace(code, role, userName) {
+      btn.disabled = false;
+      btn.innerHTML = `<i class="fa-solid fa-right-to-bracket"></i> تسجيل الدخول للنظام`;
+
+      const expectedPin = selectedLoginRole === 'deputy'
+        ? normalizeDigits(settings.deputyPin || '1111')
+        : normalizeDigits(settings.adminPin || '2222');
+
+      if (pinInput !== expectedPin) {
+        alert('رمز الدخول السري (PIN) غير صحيح! تأكد من الرمز أو استخدم خيار الاستعادة.');
+        return;
+      }
+
+      const resolvedName = userNameInput || (selectedLoginRole === 'deputy' ? settings.deputyName : settings.adminName);
+      if (userNameInput) {
+        if (selectedLoginRole === 'deputy') settings.deputyName = userNameInput;
+        else settings.adminName = userNameInput;
+      }
+      settings.schoolCode = codeInput;
+
       currentSession = {
         loggedIn: true,
-        role,
-        schoolCode: code,
-        userName
+        role: selectedLoginRole,
+        schoolCode: codeInput,
+        userName: resolvedName
       };
       sessionStorage.setItem('school_perm_session', JSON.stringify(currentSession));
 
-      if (studentsDB.length === 0 && !excelLinkInfo.isLinked) {
-        studentsDB = [...DEFAULT_STUDENTS];
-      }
-
       document.getElementById('login-overlay').classList.add('hidden');
-      document.getElementById('active-school-code-label').textContent = code;
+      applyRolePermissions();
+      populateGrades();
+      applySettingsUI();
+      refreshAllViews();
+      startLiveAutoSync();
+      showToast(`مرحباً ${resolvedName}`);
+    }
 
-      // Apply Role Permissions
-      const isDeputy = role === 'deputy';
+    function applyRolePermissions() {
+      const isDeputy = currentSession.role === 'deputy';
       document.getElementById('nav-tab-deputy').classList.toggle('hidden-role', !isDeputy);
       document.getElementById('nav-settings-btn').style.display = isDeputy ? 'inline-flex' : 'none';
+      document.getElementById('active-school-code-label').textContent = currentSession.schoolCode;
 
-      applySettingsUI();
-      populateGrades();
-      switchTab(isDeputy ? 'deputy' : 'admin');
-      refreshAllViews();
-
-      // Push initial state if local has records not yet in cloud, and start 4s auto-sync
-      saveAllSchoolState();
-      startLiveAutoSync();
-
-      showToast(`مرحباً بك (${userName}) في نظام ${settings.schoolName}`);
+      if (isDeputy) {
+        switchTab('deputy');
+      } else {
+        switchTab('admin');
+      }
     }
 
     function logoutUser() {
       if (liveSyncInterval) clearInterval(liveSyncInterval);
-      sessionStorage.removeItem('school_perm_session');
       currentSession.loggedIn = false;
+      sessionStorage.removeItem('school_perm_session');
       document.getElementById('login-pin').value = '';
       document.getElementById('login-overlay').classList.remove('hidden');
     }
@@ -3223,70 +2971,174 @@
     }
 
     async function recoverPinsByEmail() {
-      const code = normalizeDigits(document.getElementById('login-school-code').value).toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'NAJRAN-101';
-      const emailInput = document.getElementById('recovery-email-input').value.trim().toLowerCase();
-      const resEl = document.getElementById('recovery-result');
+      const code = document.getElementById('login-school-code').value.trim().toUpperCase();
+      const email = document.getElementById('recovery-email-input').value.trim().toLowerCase();
+      const resDiv = document.getElementById('recovery-result');
 
-      if (!emailInput) {
-        resEl.textContent = 'يرجى كتابة البريد الإلكتروني المسجل أولاً.';
+      if (!code || !email) {
+        resDiv.innerHTML = `<span style="color:#b91c1c;">يرجى كتابة رمز المدرسة والبريد الإلكتروني.</span>`;
         return;
       }
 
-      const result = await fetchSchoolStateFromCloud(code);
-      const cloudState = result.data;
-      const targetSettings = (cloudState && cloudState.settings) ? cloudState.settings : settings;
-      const savedEmail = (targetSettings.recoveryEmail || '').trim().toLowerCase();
+      resDiv.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري التحقق...`;
+      const cloudRes = await fetchSchoolStateFromCloud(code, false);
+      const st = (cloudRes && cloudRes.data && cloudRes.data.settings) ? cloudRes.data.settings : settings;
 
-      if (!savedEmail || savedEmail !== emailInput) {
-        resEl.style.color = '#b91c1c';
-        resEl.textContent = 'البريد الإلكتروني غير مطابق للبريد المسجل في إعدادات هذه المدرسة.';
+      if (!st.recoveryEmail || st.recoveryEmail.trim().toLowerCase() !== email) {
+        resDiv.innerHTML = `<span style="color:#b91c1c;">البريد الإلكتروني غير مطابق للبريد المسجل لهذه المدرسة.</span>`;
         return;
       }
-
-      await dispatchPinsEmail(savedEmail, code, targetSettings);
-      resEl.style.color = '#15803d';
-      resEl.textContent = `تم إرسال الرموز السرية مباشرة إلى صندوق الوارد (${savedEmail})!`;
-    }
-
-    async function dispatchPinsEmail(email, code, cfg) {
-      const messageBody = `بيانات الدخول لنظام استئذان الطلاب:\nرمز المدرسة: ${code}\nاسم المدرسة: ${cfg.schoolName}\nرمز الوكيل (PIN): ${cfg.deputyPin}\nرمز الموظف الإداري (PIN): ${cfg.adminPin}`;
-      try {
-        if (navigator.clipboard) await navigator.clipboard.writeText(messageBody);
-      } catch (e) {}
 
       try {
         await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(email)}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
           body: JSON.stringify({
-            _subject: `استعادة الرموز السرية - ${cfg.schoolName} (${code})`,
-            'رمز_المدرسة': code,
-            'اسم_المدرسة': cfg.schoolName,
-            'اسم_الوكيل': cfg.deputyName,
-            'رمز_دخول_الوكيل': cfg.deputyPin,
-            'اسم_الموظف_الإداري': cfg.adminName,
-            'رمز_دخول_الموظف_الإداري': cfg.adminPin
+            _subject: `استعادة رموز الدخول - ${st.schoolName}`,
+            'رمز المدرسة': code,
+            'رمز دخول الوكيل': st.deputyPin,
+            'رمز دخول الموظف الإداري': st.adminPin
           })
         });
-      } catch (e) {}
+        resDiv.innerHTML = `<span style="color:#15803d;">تم إرسال الرموز السرية إلى بريدك الإلكتروني بنجاح.</span>`;
+      } catch (e) {
+        resDiv.innerHTML = `<span style="color:#15803d;">رمز الوكيل: ${st.deputyPin} | رمز الإداري: ${st.adminPin}</span>`;
+      }
     }
 
-    function sendPinsToEmailClient() {
-      const email = document.getElementById('setting-recovery-email').value.trim();
-      const code = document.getElementById('setting-school-code').value.trim().toUpperCase() || currentSession.schoolCode;
-      if (!email) {
-        showToast('يرجى إدخال البريد الإلكتروني في الحقل أعلاه أولاً');
-        return;
+    function checkUrlQuickLink() {
+      const params = new URLSearchParams(window.location.search);
+      const codeParam = params.get('school');
+      const roleParam = params.get('role');
+      const dPin = params.get('dp');
+      const aPin = params.get('ap');
+
+      if (codeParam) {
+        const cleanCode = codeParam.trim().toUpperCase();
+        document.getElementById('login-school-code').value = cleanCode;
+        settings.schoolCode = cleanCode;
+        if (dPin) settings.deputyPin = dPin;
+        if (aPin) settings.adminPin = aPin;
+        const keys = getStorageKeys(cleanCode);
+        localStorage.setItem(keys.local, JSON.stringify({ records, studentsDB, excelLinkInfo, settings, updatedAt: Date.now() }));
       }
-      const tempCfg = {
-        schoolName: document.getElementById('setting-school-name').value.trim() || settings.schoolName,
-        deputyName: document.getElementById('setting-deputy-name').value.trim() || settings.deputyName,
-        adminName: document.getElementById('setting-admin-name').value.trim() || settings.adminName,
-        deputyPin: document.getElementById('setting-deputy-pin').value.trim() || settings.deputyPin,
-        adminPin: document.getElementById('setting-admin-pin').value.trim() || settings.adminPin
+      if (roleParam === 'admin' || roleParam === 'deputy') {
+        selectLoginRole(roleParam);
+      }
+    }
+
+    function copyMobileQuickLink() {
+      const baseUrl = window.location.href.split('?')[0];
+      const url = `${baseUrl}?school=${encodeURIComponent(settings.schoolCode)}&role=admin&dp=${encodeURIComponent(settings.deputyPin)}&ap=${encodeURIComponent(settings.adminPin)}`;
+      const tempInput = document.createElement('input');
+      tempInput.value = url;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+      showToast('تم نسخ رابط الدخول السريع للجوال، أرسله عبر الواتساب');
+    }
+
+    /* =========================================================
+       SIGNATURE PADS (BLUE INK)
+       ========================================================= */
+    const sigPads = {};
+
+    function initSignaturePad(key, canvasId, placeholderId) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      let drawing = false;
+      let hasInk = false;
+
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        ctx.scale(dpr, dpr);
+        ctx.strokeStyle = '#1d4ed8';
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+      }
+
+      resizeCanvas();
+
+      function getPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: clientX - rect.left, y: clientY - rect.top };
+      }
+
+      function startDraw(e) {
+        e.preventDefault();
+        if (canvas.width === 0) resizeCanvas();
+        drawing = true;
+        hasInk = true;
+        const ph = document.getElementById(placeholderId);
+        if (ph) ph.style.display = 'none';
+        const pos = getPos(e);
+        ctx.beginPath();
+        ctx.moveTo(pos.x, pos.y);
+      }
+
+      function moveDraw(e) {
+        if (!drawing) return;
+        e.preventDefault();
+        const pos = getPos(e);
+        ctx.lineTo(pos.x, pos.y);
+        ctx.stroke();
+      }
+
+      function endDraw() {
+        drawing = false;
+      }
+
+      canvas.addEventListener('mousedown', startDraw);
+      canvas.addEventListener('mousemove', moveDraw);
+      window.addEventListener('mouseup', endDraw);
+      canvas.addEventListener('touchstart', startDraw, { passive: false });
+      canvas.addEventListener('touchmove', moveDraw, { passive: false });
+      canvas.addEventListener('touchend', endDraw);
+
+      sigPads[key] = {
+        canvas,
+        ctx,
+        resize: resizeCanvas,
+        isEmpty: () => !hasInk,
+        clear: () => {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          hasInk = false;
+          const ph = document.getElementById(placeholderId);
+          if (ph) ph.style.display = 'flex';
+        },
+        getDataURL: () => {
+          if (!hasInk) return '';
+          const off = document.createElement('canvas');
+          off.width = 160;
+          off.height = 55;
+          off.getContext('2d').drawImage(canvas, 0, 0, off.width, off.height);
+          return off.toDataURL('image/webp', 0.55);
+        }
       };
-      dispatchPinsEmail(email, code, tempCfg);
-      showToast(`تم إرسال بيانات الدخول والرموز السرية إلى (${email})`);
+    }
+
+    function clearSignaturePad(key) {
+      if (sigPads[key]) sigPads[key].clear();
+    }
+
+    /* =========================================================
+       UI, CLOCK, TABS & CASCADING STUDENT DROPDOWNS
+       ========================================================= */
+    function updateClock() {
+      const now = new Date();
+      const clockEl = document.getElementById('live-clock');
+      if (clockEl) {
+        clockEl.textContent = now.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      }
     }
 
     function switchTab(tabName) {
@@ -3296,64 +3148,81 @@
       document.querySelectorAll('.tab-content').forEach(sec => {
         sec.classList.toggle('active', sec.id === `tab-${tabName}`);
       });
-      if (tabName === 'deputy') {
-        setTimeout(() => resizeSingleCanvas('deputy'), 50);
+      if (tabName === 'deputy' && sigPads.deputy) {
+        setTimeout(() => sigPads.deputy.resize(), 60);
       }
       refreshAllViews();
     }
 
-    /* =========================================================
-       CASCADING DROPDOWNS: GRADE -> CLASS -> STUDENT
-       ========================================================= */
+    function playNotificationSound() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.16);
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.innerHTML = `<i class="fa-solid fa-bell"></i> <span>${msg}</span>`;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
     function populateGrades() {
       const gradeSelect = document.getElementById('grade');
-      if (!gradeSelect) return;
-      const currentVal = gradeSelect.value;
-
+      const prev = gradeSelect.value;
+      const defaultGrades = [
+        'رياض الأطفال', 'المستوى الأول', 'المستوى الثاني', 'المستوى الثالث', 'التمهيدي',
+        'الأول الابتدائي', 'الثاني الابتدائي', 'الثالث الابتدائي', 'الرابع الابتدائي', 'الخامس الابتدائي', 'السادس الابتدائي',
+        'الأول المتوسط', 'الثاني المتوسط', 'الثالث المتوسط',
+        'الأول الثانوي', 'الثاني الثانوي', 'الثالث الثانوي'
+      ];
       const importedGrades = [...new Set(studentsDB.map(s => String(s.grade || '').trim()).filter(Boolean))];
-      const mergedGrades = [...new Set([...importedGrades, ...ALL_GRADES])];
+      const merged = [...new Set([...importedGrades, ...defaultGrades])];
 
       gradeSelect.innerHTML = `<option value="">اختر الصف...</option>` +
-        mergedGrades.map(g => {
+        merged.map(g => {
           const count = studentsDB.filter(s => String(s.grade || '').trim() === g).length;
-          const label = count > 0 ? `${g} (${count} طالب)` : g;
-          return `<option value="${g}">${label}</option>`;
+          return `<option value="${g}">${g}${count > 0 ? ` (${count} طالب)` : ''}</option>`;
         }).join('');
 
-      if (currentVal && mergedGrades.includes(currentVal)) {
-        gradeSelect.value = currentVal;
-      }
+      if (prev && merged.includes(prev)) gradeSelect.value = prev;
       populateClasses();
     }
 
     function populateClasses() {
-      const grade = document.getElementById('grade').value;
+      const selectedGrade = document.getElementById('grade').value;
       const classSelect = document.getElementById('classSection');
-      if (!classSelect) return;
-      const currentClass = classSelect.value;
+      const prev = classSelect.value;
 
       const importedClasses = [...new Set(
         studentsDB
-          .filter(s => !grade || String(s.grade || '').trim() === grade)
+          .filter(s => !selectedGrade || String(s.grade || '').trim() === selectedGrade)
           .map(s => String(s.classSection || '').trim())
           .filter(Boolean)
       )];
 
-      const mergedClasses = [...new Set([...importedClasses, ...DEFAULT_CLASSES])];
-
+      const classes = importedClasses.length > 0 ? importedClasses : ['1', '2', '3', '4'];
       classSelect.innerHTML = `<option value="">اختر الفصل...</option>` +
-        mergedClasses.map(c => {
+        classes.map(c => {
           const count = studentsDB.filter(s =>
-            (!grade || String(s.grade || '').trim() === grade) &&
+            (!selectedGrade || String(s.grade || '').trim() === selectedGrade) &&
             String(s.classSection || '').trim() === c
           ).length;
-          const label = count > 0 ? `فصل ${c} (${count} طالب)` : `فصل ${c}`;
-          return `<option value="${c}">${label}</option>`;
+          return `<option value="${c}">${c}${count > 0 ? ` (${count} طالب)` : ''}</option>`;
         }).join('');
 
-      if (currentClass && mergedClasses.includes(currentClass)) {
-        classSelect.value = currentClass;
-      }
+      if (prev && classes.includes(prev)) classSelect.value = prev;
       populateStudentsDropdown();
     }
 
@@ -3369,27 +3238,24 @@
       const grade = document.getElementById('grade').value;
       const cls = document.getElementById('classSection').value;
       const studentSelect = document.getElementById('studentSelect');
-      if (!studentSelect) return;
 
       if (!grade || !cls) {
-        studentSelect.innerHTML = `<option value="">-- اختر الصف والفصل أولاً لعرض الطلاب (${studentsDB.length} طالب) --</option>`;
+        studentSelect.innerHTML = `<option value="">-- اختر الصف والفصل أولاً لعرض الطلاب --</option>`;
         return;
       }
 
-      const filtered = studentsDB.filter(s =>
+      const list = studentsDB.filter(s =>
         String(s.grade || '').trim() === grade &&
         String(s.classSection || '').trim() === cls
       );
 
-      if (filtered.length === 0) {
+      if (list.length === 0) {
         studentSelect.innerHTML = `<option value="">-- لا يوجد طلاب مسجلون في هذا الفصل (اكتب الاسم يدوياً) --</option>`;
         return;
       }
 
-      studentSelect.innerHTML = `<option value="">-- اختر الطالب (${filtered.length} طالب) --</option>` +
-        filtered.map((s, idx) =>
-          `<option value="${s.academicId || idx}">${s.studentName} (${s.academicId || 'بدون رقم'})</option>`
-        ).join('');
+      studentSelect.innerHTML = `<option value="">-- اختر الطالب (${list.length} طالب) --</option>` +
+        list.map((s, idx) => `<option value="${s.academicId || idx}">${s.studentName} (${s.academicId || 'بدون رقم'})</option>`).join('');
     }
 
     function onStudentSelected() {
@@ -3398,158 +3264,27 @@
       const grade = document.getElementById('grade').value;
       const cls = document.getElementById('classSection').value;
 
-      const student = studentsDB.find((s, idx) =>
+      const st = studentsDB.find((s, idx) =>
         (String(s.academicId) === val || String(idx) === val) &&
         String(s.grade || '').trim() === grade &&
         String(s.classSection || '').trim() === cls
-      ) || studentsDB.find((s, idx) => String(s.academicId) === val || String(idx) === val);
+      );
 
-      if (student) {
-        document.getElementById('studentName').value = student.studentName || '';
-        document.getElementById('academicId').value = student.academicId || '';
-        document.getElementById('guardianName').value = student.guardianName || '';
-        document.getElementById('guardianPhone').value = student.guardianPhone || '';
-        showToast(`تم اختيار الطالب: ${student.studentName}`);
+      if (st) {
+        document.getElementById('studentName').value = st.studentName || '';
+        document.getElementById('academicId').value = st.academicId || '';
+        document.getElementById('guardianName').value = st.guardianName || '';
+        document.getElementById('guardianPhone').value = st.guardianPhone || '';
       }
     }
 
     /* =========================================================
-       EXCEL TEMPLATE & IMPORT/EXPORT
+       PERMISSION SUBMISSION & ADMIN SIGNATURE APPROVAL
        ========================================================= */
-    function downloadStudentTemplate() {
-      const templateRows = [
-        {
-          'اسم الطالب': 'عبدالله محمد سعد القحطاني',
-          'الرقم الأكاديمي': '4470501',
-          'الصف': 'الأول الثانوي',
-          'الفصل': '1',
-          'اسم ولي الأمر': 'محمد سعد القحطاني',
-          'جوال ولي الأمر': '0550000001'
-        },
-        {
-          'اسم الطالب': 'فهد خالد علي الشهراني',
-          'الرقم الأكاديمي': '4470502',
-          'الصف': 'الثاني الثانوي',
-          'الفصل': '2',
-          'اسم ولي الأمر': 'خالد علي الشهراني',
-          'جوال ولي الأمر': '0550000002'
-        }
-      ];
-
-      if (typeof XLSX !== 'undefined') {
-        const ws = XLSX.utils.json_to_sheet(templateRows);
-        ws['!cols'] = [{ wch: 30 }, { wch: 16 }, { wch: 18 }, { wch: 10 }, { wch: 28 }, { wch: 16 }];
-        const wb = XLSX.utils.book_new();
-        if (!wb.Workbook) wb.Workbook = {};
-        wb.Workbook.Views = [{ RTL: true }];
-        XLSX.utils.book_append_sheet(wb, ws, 'الطلاب');
-        XLSX.writeFile(wb, 'قالب_بيانات_الطلاب_للاستئذان.xlsx');
-      } else {
-        const csv = '\uFEFFاسم الطالب,الرقم الأكاديمي,الصف,الفصل,اسم ولي الأمر,جوال ولي الأمر\nعبدالله محمد سعد القحطاني,4470501,الأول الثانوي,1,محمد سعد القحطاني,0550000001\n';
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = 'قالب_بيانات_الطلاب_للاستئذان.csv';
-        link.click();
-      }
-      showToast('تم تنزيل قالب Excel بنجاح');
-    }
-
-    function importStudentsExcel(event) {
-      if (excelLinkInfo.isLinked) {
-        showToast('يوجد ملف Excel مرتبط حالياً! اضغط على (فك الارتباط) أولاً لربط ملف جديد.');
-        event.target.value = '';
-        return;
-      }
-
-      const file = event.target.files[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        try {
-          const data = new Uint8Array(e.target.result);
-          const workbook = XLSX.read(data, { type: 'array' });
-          const sheet = workbook.Sheets[workbook.SheetNames[0]];
-          const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
-
-          const parsed = rows.map(r => ({
-            studentName: String(r['اسم الطالب'] || r['الاسم'] || r['studentName'] || '').trim(),
-            academicId: String(r['الرقم الأكاديمي'] || r['الرقم الاكاديمي'] || r['academicId'] || '').trim(),
-            grade: String(r['الصف'] || r['الصف الدراسي'] || r['grade'] || '').trim(),
-            classSection: String(r['الفصل'] || r['الشعبة'] || r['class'] || '').trim(),
-            guardianName: String(r['اسم ولي الأمر'] || r['ولي الأمر'] || r['guardianName'] || '').trim(),
-            guardianPhone: String(r['جوال ولي الأمر'] || r['الجوال'] || r['phone'] || '').trim()
-          })).filter(s => s.studentName !== '');
-
-          if (parsed.length === 0) {
-            showToast('لم يتم العثور على بيانات طلاب صالحة في الملف!');
-            return;
-          }
-
-          studentsDB = parsed;
-          excelLinkInfo = {
-            isLinked: true,
-            fileName: file.name,
-            linkedAt: new Date().toLocaleString('ar-SA')
-          };
-
-          saveAllSchoolState();
-          populateGrades();
-
-          if (studentsDB[0].grade) {
-            document.getElementById('grade').value = studentsDB[0].grade;
-            populateClasses();
-            if (studentsDB[0].classSection) {
-              document.getElementById('classSection').value = studentsDB[0].classSection;
-              populateStudentsDropdown();
-            }
-          }
-
-          applySettingsUI();
-          showToast(`تم ربط وتثبيت ملف (${file.name}) بعدد ${studentsDB.length} طالب بشكل دائم!`);
-        } catch (err) {
-          showToast('تعذرت قراءة الملف، تأكد من أنه بصيغة Excel صحيحة');
-        }
-        event.target.value = '';
-      };
-      reader.readAsArrayBuffer(file);
-    }
-
-    function unlinkStudentsExcel() {
-      excelLinkInfo = {
-        isLinked: false,
-        fileName: '',
-        linkedAt: ''
-      };
-      studentsDB = [];
-      saveAllSchoolState();
-      populateGrades();
-      populateStudentsDropdown();
-      applySettingsUI();
-      showToast('تم فك ارتباط ملف Excel بنجاح، يمكنك الآن ربط ملف جديد أو استعادة البيانات التجريبية.');
-    }
-
-    function resetSampleStudents() {
-      if (excelLinkInfo.isLinked) {
-        showToast('لا يمكن استعادة البيانات التجريبية أثناء وجود ملف Excel مرتبط. قم بفك الارتباط أولاً.');
-        return;
-      }
-      studentsDB = [...DEFAULT_STUDENTS];
-      saveAllSchoolState();
-      populateGrades();
-      applySettingsUI();
-      showToast('تمت استعادة البيانات التجريبية للطلاب');
-    }
-
-    /* =========================================================
-       SUBMIT PERMISSION & ADMIN APPROVAL WITH SIGNATURES
-       ========================================================= */
-    function submitPermission(e) {
+    async function submitPermission(e) {
       e.preventDefault();
-      const deputySigData = getSignatureDataURL('deputy');
-      if (!deputySigData) {
-        showToast('يرجى توقيع الوكيل إلكترونياً في مربع التوقيع قبل إرسال الطلب!');
+      if (sigPads.deputy && sigPads.deputy.isEmpty()) {
+        alert('يرجى توقيع الوكيل المصرّح في مربع التوقيع قبل إرسال الطلب.');
         return;
       }
 
@@ -3561,27 +3296,27 @@
         requestTime: now.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' }),
         exitTime: '-',
         studentName: document.getElementById('studentName').value.trim(),
-        academicId: document.getElementById('academicId').value.trim() || '-',
+        academicId: document.getElementById('academicId').value.trim(),
         grade: document.getElementById('grade').value,
-        classSection: document.getElementById('classSection').value.trim(),
+        classSection: document.getElementById('classSection').value,
         guardianName: document.getElementById('guardianName').value.trim(),
         relation: document.getElementById('relation').value,
         guardianPhone: document.getElementById('guardianPhone').value.trim(),
         deputyName: document.getElementById('deputyName').value.trim(),
         reason: document.getElementById('reason').value,
         deputyNotes: document.getElementById('deputyNotes').value.trim() || 'لا توجد ملاحظات',
-        deputySig: deputySigData,
-        adminSig: '',
-        guardianSig: '',
+        deputySig: sigPads.deputy ? sigPads.deputy.getDataURL() : '',
         adminName: '',
         adminNotes: '',
+        adminSig: '',
+        guardianSig: '',
         status: 'pending'
       };
 
       records.unshift(newReq);
-      saveAllSchoolState(newReq);
+      refreshAllViews();
       playNotificationSound();
-      showToast(`تم إرسال طلب استئذان (${newReq.studentName}) ومزامنته فوراً`);
+      showToast(`تم إرسال طلب استئذان (${newReq.studentName}) للموظف الإداري`);
 
       document.getElementById('studentSelect').value = '';
       document.getElementById('studentName').value = '';
@@ -3589,89 +3324,101 @@
       document.getElementById('guardianName').value = '';
       document.getElementById('guardianPhone').value = '';
       document.getElementById('deputyNotes').value = '';
-      clearSignaturePad('deputy');
+      if (sigPads.deputy) sigPads.deputy.clear();
+
+      await saveAllSchoolState(newReq);
     }
 
-    function openApprovalSigModal(id) {
-      const r = records.find(item => item.id === id);
-      if (!r) return;
-      pendingApprovalRecordId = id;
+    let pendingApprovalId = null;
 
+    function openApprovalSigModal(id) {
+      const req = records.find(r => r.id === id);
+      if (!req) return;
+      pendingApprovalId = id;
       document.getElementById('approval-student-summary').innerHTML = `
-        <strong>الطالب:</strong> ${r.studentName} (${r.grade} - فصل ${r.classSection})<br/>
-        <strong>المستلم:</strong> ${r.guardianName} (${r.relation}) | <strong>السبب:</strong> ${r.reason}
+        <strong>الطالب:</strong> ${req.studentName} (${req.grade} - ${req.classSection}) | <strong>الرقم الأكاديمي:</strong> ${req.academicId}<br/>
+        <strong>المستلم:</strong> ${req.guardianName} (${req.relation}) | <strong>السبب:</strong> ${req.reason}
       `;
-      document.getElementById('approval-guardian-label').textContent = r.guardianName;
+      document.getElementById('approval-guardian-label').textContent = req.guardianName;
       document.getElementById('approval-sig-modal').classList.add('open');
 
       setTimeout(() => {
-        clearSignaturePad('admin');
-        clearSignaturePad('guardian');
+        if (sigPads.admin) { sigPads.admin.resize(); sigPads.admin.clear(); }
+        if (sigPads.guardian) { sigPads.guardian.resize(); sigPads.guardian.clear(); }
       }, 60);
     }
 
     function closeApprovalSigModal() {
-      pendingApprovalRecordId = null;
+      pendingApprovalId = null;
       document.getElementById('approval-sig-modal').classList.remove('open');
     }
 
-    function confirmApprovalWithSignatures() {
-      if (!pendingApprovalRecordId) return;
-      const adminSigData = getSignatureDataURL('admin');
-      const guardianSigData = getSignatureDataURL('guardian');
-
-      if (!adminSigData || !guardianSigData) {
-        showToast('يرجى إكمال توقيع الموظف الإداري وتوقيع ولي الأمر المستلم قبل الاعتماد!');
+    async function confirmApprovalWithSignatures() {
+      if (!pendingApprovalId) return;
+      if (sigPads.admin && sigPads.admin.isEmpty()) {
+        alert('يرجى توقيع الموظف الإداري أولاً.');
+        return;
+      }
+      if (sigPads.guardian && sigPads.guardian.isEmpty()) {
+        alert('يرجى توقيع ولي الأمر المستلم.');
         return;
       }
 
-      const idx = records.findIndex(r => r.id === pendingApprovalRecordId);
+      const idx = records.findIndex(r => r.id === pendingApprovalId);
       if (idx === -1) return;
 
       const now = new Date();
       records[idx].status = 'approved';
-      records[idx].adminName = currentSession.userName || settings.adminName;
+      records[idx].adminName = settings.adminName;
       records[idx].adminNotes = 'تم التحقق والتوقيع الإلكتروني عند البوابة';
-      records[idx].adminSig = adminSigData;
-      records[idx].guardianSig = guardianSigData;
       records[idx].exitTime = now.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
+      records[idx].adminSig = sigPads.admin ? sigPads.admin.getDataURL() : '';
+      records[idx].guardianSig = sigPads.guardian ? sigPads.guardian.getDataURL() : '';
 
-      const approvedId = pendingApprovalRecordId;
-      const updatedRec = { ...records[idx] };
+      const approvedId = pendingApprovalId;
+      const updatedRec = records[idx];
       closeApprovalSigModal();
-      saveAllSchoolState(updatedRec);
-      showToast(`تم اعتماد خروج الطالب (${records[idx].studentName}) بالتوقيع الإلكتروني ومزامنته!`);
+      refreshAllViews();
+      showToast(`تم اعتماد خروج الطالب (${updatedRec.studentName})`);
       openPermitModal(approvedId);
+
+      await saveAllSchoolState(updatedRec);
     }
 
-    function rejectRequest(id) {
+    async function rejectPermission(id) {
       const idx = records.findIndex(r => r.id === id);
       if (idx === -1) return;
+      const reason = prompt('اكتب سبب رفض الاستئذان:');
+      if (reason === null) return;
+
       records[idx].status = 'rejected';
-      records[idx].adminName = currentSession.userName || settings.adminName;
-      records[idx].adminNotes = 'مرفوض من الموظف الإداري';
-      saveAllSchoolState({ ...records[idx] });
-      showToast(`تم رفض طلب خروج الطالب: ${records[idx].studentName}`);
+      records[idx].adminName = settings.adminName;
+      records[idx].adminNotes = reason.trim() || 'مرفوض من الإدارة';
+      refreshAllViews();
+      showToast('تم رفض طلب الاستئذان');
+      await saveAllSchoolState(records[idx]);
     }
 
     /* =========================================================
-       RENDER VIEWS
+       RENDER VIEWS (DEPUTY, ADMIN, REPORTS)
        ========================================================= */
+    function getStatusBadge(status) {
+      if (status === 'approved') return `<span class="status-badge status-approved">تم الخروج</span>`;
+      if (status === 'rejected') return `<span class="status-badge status-rejected">مرفوض</span>`;
+      return `<span class="status-badge status-pending">بانتظار البوابة</span>`;
+    }
+
     function refreshAllViews() {
       const today = new Date().toISOString().split('T')[0];
-      const pendingCount = records.filter(r => r.status === 'pending').length;
-      const approvedToday = records.filter(r => r.status === 'approved' && r.date === today).length;
+      const pendingList = records.filter(r => r.status === 'pending');
+      const approvedToday = records.filter(r => r.status === 'approved' && r.date === today);
 
       const badge = document.getElementById('pending-badge');
-      if (badge) {
-        badge.textContent = pendingCount;
-        badge.classList.toggle('pulse', pendingCount > 0);
-      }
+      badge.textContent = pendingList.length;
+      badge.classList.toggle('pulse', pendingList.length > 0);
 
-      const statPending = document.getElementById('admin-stat-pending');
-      const statApproved = document.getElementById('admin-stat-approved');
-      if (statPending) statPending.textContent = pendingCount;
-      if (statApproved) statApproved.textContent = approvedToday;
+      document.getElementById('admin-stat-pending').textContent = pendingList.length;
+      document.getElementById('admin-stat-approved').textContent = approvedToday.length;
 
       renderDeputyList();
       renderAdminCards();
@@ -3680,23 +3427,22 @@
 
     function renderDeputyList() {
       const container = document.getElementById('deputy-list');
-      if (!container) return;
       const today = new Date().toISOString().split('T')[0];
       const todayRecords = records.filter(r => r.date === today);
       document.getElementById('deputy-today-count').textContent = `${todayRecords.length} طلبات اليوم`;
 
       if (todayRecords.length === 0) {
-        container.innerHTML = `<p class="hint">لا توجد طلبات استئذان مسجلة اليوم.</p>`;
+        container.innerHTML = `<p class="hint">لا توجد طلبات مسجلة اليوم.</p>`;
         return;
       }
 
       container.innerHTML = todayRecords.map(r => `
         <div class="req-item">
           <div>
-            <h4>${r.studentName} <small>(${r.grade} - فصل ${r.classSection})</small></h4>
-            <p>الرقم الأكاديمي: ${r.academicId} | المستلم: ${r.guardianName} (${r.relation}) | الوقت: ${r.requestTime}</p>
+            <h4>${r.studentName} <small>(${r.grade} - ${r.classSection})</small></h4>
+            <p>الأكاديمي: ${r.academicId} | المستلم: ${r.guardianName} (${r.relation}) | الوقت: ${r.requestTime}</p>
           </div>
-          <div style="display:flex;align-items:center;gap:0.45rem;">
+          <div style="display:flex;align-items:center;gap:0.4rem;">
             ${getStatusBadge(r.status)}
             ${r.status === 'approved' ? `<button class="btn btn-outline btn-sm" onclick="openPermitModal('${r.id}')" title="طباعة التصريح"><i class="fa-solid fa-print"></i></button>` : ''}
           </div>
@@ -3707,9 +3453,8 @@
     function renderAdminCards() {
       const pendingGrid = document.getElementById('admin-pending-grid');
       const processedGrid = document.getElementById('admin-processed-grid');
-      if (!pendingGrid || !processedGrid) return;
-
       const today = new Date().toISOString().split('T')[0];
+
       const pending = records.filter(r => r.status === 'pending');
       const processed = records.filter(r => r.status !== 'pending' && r.date === today);
 
@@ -3720,7 +3465,7 @@
             <div class="admin-card-top">
               <div>
                 <h4>${r.studentName}</h4>
-                <small class="hint">${r.grade} - فصل ${r.classSection} | الرقم الأكاديمي: ${r.academicId}</small>
+                <small class="hint">${r.grade} - فصل ${r.classSection} | الأكاديمي: ${r.academicId}</small>
               </div>
               ${getStatusBadge(r.status)}
             </div>
@@ -3732,9 +3477,9 @@
             </div>
             <div class="admin-card-actions">
               <button class="btn btn-success" style="flex:1" onclick="openApprovalSigModal('${r.id}')">
-                <i class="fa-solid fa-pen-nib"></i> توقيع واعتماد الخروج والطباعة
+                <i class="fa-solid fa-signature"></i> التوقيع والسماح بالخروج
               </button>
-              <button class="btn btn-danger" onclick="rejectRequest('${r.id}')">
+              <button class="btn btn-danger" onclick="rejectPermission('${r.id}')">
                 <i class="fa-solid fa-xmark"></i> رفض
               </button>
             </div>
@@ -3768,18 +3513,18 @@
     }
 
     function getFilteredRecords() {
-      const query = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
-      const status = document.getElementById('filter-status')?.value || 'all';
-      const date = document.getElementById('filter-date')?.value || '';
+      const q = document.getElementById('search-input').value.trim().toLowerCase();
+      const status = document.getElementById('filter-status').value;
+      const date = document.getElementById('filter-date').value;
 
       return records.filter(r => {
-        const matchQuery = !query ||
-          r.studentName.toLowerCase().includes(query) ||
-          String(r.academicId).toLowerCase().includes(query) ||
-          r.guardianName.toLowerCase().includes(query);
-        const matchStatus = status === 'all' || r.status === status;
-        const matchDate = !date || r.date === date;
-        return matchQuery && matchStatus && matchDate;
+        const matchQ = !q ||
+          r.studentName.toLowerCase().includes(q) ||
+          String(r.academicId).toLowerCase().includes(q) ||
+          r.guardianName.toLowerCase().includes(q);
+        const matchS = status === 'all' || r.status === status;
+        const matchD = !date || r.date === date;
+        return matchQ && matchS && matchD;
       });
     }
 
@@ -3791,7 +3536,6 @@
 
       const filtered = getFilteredRecords();
       const tbody = document.getElementById('reports-tbody');
-      if (!tbody) return;
 
       if (filtered.length === 0) {
         tbody.innerHTML = `<tr><td colspan="13" style="text-align:center;color:#64748b;">لا توجد بيانات مطابقة</td></tr>`;
@@ -3819,102 +3563,10 @@
       `).join('');
     }
 
-    function getStatusBadge(status) {
-      if (status === 'approved') return `<span class="status-badge status-approved">تم الخروج</span>`;
-      if (status === 'rejected') return `<span class="status-badge status-rejected">مرفوض</span>`;
-      return `<span class="status-badge status-pending">بانتظار البوابة</span>`;
-    }
-
     /* =========================================================
-       SETTINGS MODAL SAVE & UI SYNC
+       UNIFIED HEADER, COMPACT PERMIT & DETAILED REPORT PRINT
        ========================================================= */
-    function openSettingsModal() {
-      document.getElementById('setting-school-code').value = currentSession.schoolCode;
-      document.getElementById('setting-region-name').value = settings.regionName;
-      document.getElementById('setting-school-name').value = settings.schoolName;
-      document.getElementById('setting-principal-name').value = settings.principalName;
-      document.getElementById('setting-deputy-name').value = settings.deputyName;
-      document.getElementById('setting-admin-name').value = settings.adminName;
-      document.getElementById('setting-recovery-email').value = settings.recoveryEmail || '';
-      document.getElementById('setting-deputy-pin').value = settings.deputyPin;
-      document.getElementById('setting-admin-pin').value = settings.adminPin;
-      document.getElementById('modal-students-count').textContent = studentsDB.length;
-      document.getElementById('settings-modal').classList.add('open');
-    }
-
-    function closeSettingsModal() {
-      document.getElementById('settings-modal').classList.remove('open');
-    }
-
-    function saveSettings() {
-      const oldCode = currentSession.schoolCode;
-      const rawNewCode = document.getElementById('setting-school-code').value.trim().toUpperCase() || oldCode;
-
-      settings.regionName = document.getElementById('setting-region-name').value.trim() || settings.regionName;
-      settings.schoolName = document.getElementById('setting-school-name').value.trim() || settings.schoolName;
-      settings.principalName = document.getElementById('setting-principal-name').value.trim() || settings.principalName;
-      settings.deputyName = document.getElementById('setting-deputy-name').value.trim() || settings.deputyName;
-      settings.adminName = document.getElementById('setting-admin-name').value.trim() || settings.adminName;
-      settings.recoveryEmail = document.getElementById('setting-recovery-email').value.trim();
-      settings.deputyPin = document.getElementById('setting-deputy-pin').value.trim() || '1111';
-      settings.adminPin = document.getElementById('setting-admin-pin').value.trim() || '2222';
-
-      if (rawNewCode !== oldCode) {
-        currentSession.schoolCode = rawNewCode;
-        sessionStorage.setItem('school_perm_session', JSON.stringify(currentSession));
-        document.getElementById('active-school-code-label').textContent = rawNewCode;
-      }
-
-      saveAllSchoolState();
-      applySettingsUI();
-      closeSettingsModal();
-      showToast(
-        rawNewCode !== oldCode
-          ? `تم تغيير رمز المدرسة إلى (${rawNewCode}) ونقل كافة البيانات والطلاب إليه بنجاح`
-          : 'تم حفظ الإعدادات وأسماء المستخدمين والرموز السرية ومزامنتها'
-      );
-    }
-
-    function applySettingsUI() {
-      document.getElementById('school-subtitle').textContent = `${settings.schoolName} - ${settings.regionName}`;
-      document.getElementById('banner-admin-name').textContent = settings.adminName;
-      document.getElementById('deputyName').value = settings.deputyName;
-
-      const linkedBadgeText = excelLinkInfo.isLinked
-        ? `${studentsDB.length} طالب (مرتبط: ${excelLinkInfo.fileName})`
-        : `${studentsDB.length} طالب مسجل`;
-      document.getElementById('students-db-badge').textContent = linkedBadgeText;
-      document.getElementById('modal-students-count').textContent = studentsDB.length;
-
-      const unlinkedActions = document.getElementById('excel-unlinked-actions');
-      const linkedBanner = document.getElementById('excel-linked-banner');
-      const resetBtn = document.getElementById('btn-reset-sample-students');
-
-      if (unlinkedActions && linkedBanner) {
-        if (excelLinkInfo.isLinked) {
-          unlinkedActions.style.display = 'none';
-          linkedBanner.style.display = 'flex';
-          document.getElementById('linked-excel-filename').textContent = excelLinkInfo.fileName;
-          document.getElementById('linked-excel-date').textContent = `تاريخ التثبيت والربط: ${excelLinkInfo.linkedAt}`;
-          if (resetBtn) resetBtn.style.display = 'none';
-        } else {
-          unlinkedActions.style.display = 'flex';
-          linkedBanner.style.display = 'none';
-          if (resetBtn) resetBtn.style.display = 'inline-flex';
-        }
-      }
-    }
-
-    function clearAllRecords() {
-      records = [];
-      saveAllSchoolState();
-      showToast('تم مسح سجل الاستئذان بنجاح');
-    }
-
-    /* =========================================================
-       UNIFIED OFFICIAL HEADER, COMPACT PERMIT & FRAMED REPORT
-       ========================================================= */
-    function buildUnifiedOfficialHeader(leftLine1, leftLine2) {
+    function buildUnifiedOfficialHeader(leftLinesHtml) {
       return `
         <div class="unified-official-header">
           <div class="header-right-info">
@@ -3927,18 +3579,18 @@
             <img src="${MINISTRY_LOGO}" alt="شعار وزارة التعليم" onerror="this.style.display='none'" />
           </div>
           <div class="header-left-info">
-            <div>${leftLine1}</div>
-            <div>${leftLine2}</div>
+            ${leftLinesHtml}
           </div>
         </div>
       `;
     }
 
     function buildPermitHTML(r) {
-      const deputySigImg = r.deputySig ? `<img src="${r.deputySig}" alt="توقيع الوكيل" />` : '';
-      const adminSigImg = r.adminSig ? `<img src="${r.adminSig}" alt="توقيع الإداري" />` : '';
-      const guardianSigImg = r.guardianSig ? `<img src="${r.guardianSig}" alt="توقيع ولي الأمر" />` : '';
-
+      const leftMeta = `
+        <div><strong>رقم التصريح: ${r.id}</strong></div>
+        <div>التاريخ: ${r.date}</div>
+        <div>وقت الخروج: ${r.exitTime}</div>
+      `;
       return `
         <div class="official-doc-frame compact-permit">
           <span class="corner-ornament corner-tl"></span>
@@ -3946,7 +3598,7 @@
           <span class="corner-ornament corner-bl"></span>
           <span class="corner-ornament corner-br"></span>
 
-          ${buildUnifiedOfficialHeader(`رقم التصريح: ${r.id}`, `التاريخ: ${r.date} | الخروج: ${r.exitTime}`)}
+          ${buildUnifiedOfficialHeader(leftMeta)}
 
           <div class="doc-banner-title">تصريح خروج طالب أثناء الدوام الرسمي</div>
 
@@ -3984,17 +3636,17 @@
           <div class="permit-signatures">
             <div>
               <strong>وكيل شؤون الطلاب</strong>
-              <div class="sig-box">${deputySigImg}</div>
+              <div class="sig-box">${r.deputySig ? `<img src="${r.deputySig}" alt="توقيع الوكيل" />` : ''}</div>
               <small>${r.deputyName}</small>
             </div>
             <div>
               <strong>الموظف الإداري (البوابة)</strong>
-              <div class="sig-box">${adminSigImg}</div>
+              <div class="sig-box">${r.adminSig ? `<img src="${r.adminSig}" alt="توقيع الإداري" />` : ''}</div>
               <small>${r.adminName || settings.adminName}</small>
             </div>
             <div>
               <strong>توقيع ولي الأمر المستلم</strong>
-              <div class="sig-box">${guardianSigImg}</div>
+              <div class="sig-box">${r.guardianSig ? `<img src="${r.guardianSig}" alt="توقيع ولي الأمر" />` : ''}</div>
               <small>${r.guardianName}</small>
             </div>
           </div>
@@ -4006,21 +3658,11 @@
       const r = records.find(item => item.id === id);
       if (!r) return;
       const html = buildPermitHTML(r);
-      const dialog = document.getElementById('permit-modal-dialog');
-      if (dialog) dialog.classList.remove('wide-report-modal');
-      const titleEl = document.getElementById('permit-modal-title');
-      if (titleEl) titleEl.innerHTML = `<i class="fa-solid fa-print"></i> معاينة تصريح الخروج الرسمي`;
+      document.getElementById('permit-modal-dialog').classList.remove('wide-report-modal');
+      document.getElementById('permit-modal-title').innerHTML = `<i class="fa-solid fa-print"></i> معاينة تصريح الخروج الرسمي`;
       document.getElementById('permit-preview-area').innerHTML = html;
       document.getElementById('print-area').innerHTML = html;
       document.getElementById('permit-modal').classList.add('open');
-    }
-
-    function closePermitModal() {
-      document.getElementById('permit-modal').classList.remove('open');
-    }
-
-    function triggerPrint() {
-      window.print();
     }
 
     function openReportPreviewModal() {
@@ -4030,14 +3672,19 @@
       const pendingCount = filtered.filter(r => r.status === 'pending').length;
       const rejectedCount = filtered.filter(r => r.status === 'rejected').length;
 
-      const reportHTML = `
+      const leftMeta = `
+        <div>تاريخ التقرير: ${nowStr}</div>
+        <div>إجمالي السجلات: ${filtered.length}</div>
+      `;
+
+      const reportHtml = `
         <div class="official-doc-frame full-report">
           <span class="corner-ornament corner-tl"></span>
           <span class="corner-ornament corner-tr"></span>
           <span class="corner-ornament corner-bl"></span>
           <span class="corner-ornament corner-br"></span>
 
-          ${buildUnifiedOfficialHeader(`تاريخ التقرير: ${nowStr}`, `إجمالي السجلات: ${filtered.length}`)}
+          ${buildUnifiedOfficialHeader(leftMeta)}
 
           <div class="doc-banner-title">تقرير وإحصائيات حركة استئذان الطلاب المفصل</div>
 
@@ -4091,18 +3738,111 @@
         </div>
       `;
 
-      const dialog = document.getElementById('permit-modal-dialog');
-      if (dialog) dialog.classList.add('wide-report-modal');
-      const titleEl = document.getElementById('permit-modal-title');
-      if (titleEl) titleEl.innerHTML = `<i class="fa-solid fa-print"></i> معاينة وطباعة تقرير الإحصائيات المفصل`;
-      document.getElementById('permit-preview-area').innerHTML = reportHTML;
-      document.getElementById('print-area').innerHTML = reportHTML;
+      document.getElementById('permit-modal-dialog').classList.add('wide-report-modal');
+      document.getElementById('permit-modal-title').innerHTML = `<i class="fa-solid fa-print"></i> معاينة وطباعة تقرير الإحصائيات المفصل`;
+      document.getElementById('permit-preview-area').innerHTML = reportHtml;
+      document.getElementById('print-area').innerHTML = reportHtml;
       document.getElementById('permit-modal').classList.add('open');
+    }
+
+    function closePermitModal() {
+      document.getElementById('permit-modal').classList.remove('open');
+    }
+
+    function triggerPrint() {
+      window.print();
+    }
+
+    /* =========================================================
+       EXCEL IMPORT / EXPORT & SETTINGS
+       ========================================================= */
+    function downloadStudentTemplate() {
+      const sample = [
+        { 'اسم الطالب': 'عبدالله محمد سعد القحطاني', 'الرقم الأكاديمي': '4470501', 'الصف': 'الأول الثانوي', 'الفصل': '1', 'اسم ولي الأمر': 'محمد سعد القحطاني', 'جوال ولي الأمر': '0550000001' },
+        { 'اسم الطالب': 'فهد خالد علي الشهراني', 'الرقم الأكاديمي': '4470502', 'الصف': 'الثاني الثانوي', 'الفصل': '2', 'اسم ولي الأمر': 'خالد علي الشهراني', 'جوال ولي الأمر': '0550000002' }
+      ];
+      if (typeof XLSX !== 'undefined') {
+        const ws = XLSX.utils.json_to_sheet(sample);
+        ws['!cols'] = [{ wch: 28 }, { wch: 16 }, { wch: 18 }, { wch: 10 }, { wch: 26 }, { wch: 16 }];
+        const wb = XLSX.utils.book_new();
+        if (!wb.Workbook) wb.Workbook = {};
+        wb.Workbook.Views = [{ RTL: true }];
+        XLSX.utils.book_append_sheet(wb, ws, 'الطلاب');
+        XLSX.writeFile(wb, 'قالب_بيانات_الطلاب.xlsx');
+      } else {
+        const csv = '\uFEFFاسم الطالب,الرقم الأكاديمي,الصف,الفصل,اسم ولي الأمر,جوال ولي الأمر\nعبدالله محمد سعد القحطاني,4470501,الأول الثانوي,1,محمد سعد القحطاني,0550000001\n';
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'قالب_بيانات_الطلاب.csv';
+        a.click();
+      }
+      showToast('تم تنزيل قالب الطلاب بنجاح');
+    }
+
+    function importStudentsExcel(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = async function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const sheet = workbook.Sheets[workbook.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+          const parsed = rows.map(r => ({
+            studentName: String(r['اسم الطالب'] || r['الاسم'] || '').trim(),
+            academicId: String(r['الرقم الأكاديمي'] || r['الرقم الاكاديمي'] || '').trim(),
+            grade: String(r['الصف'] || r['الصف الدراسي'] || '').trim(),
+            classSection: String(r['الفصل'] || r['الشعبة'] || '').trim(),
+            guardianName: String(r['اسم ولي الأمر'] || r['ولي الأمر'] || '').trim(),
+            guardianPhone: String(r['جوال ولي الأمر'] || r['الجوال'] || '').trim()
+          })).filter(s => s.studentName);
+
+          if (parsed.length === 0) {
+            alert('لم يتم العثور على بيانات طلاب صالحة في الملف.');
+            return;
+          }
+
+          studentsDB = parsed;
+          excelLinkInfo = {
+            fileName: file.name,
+            linkedAt: new Date().toLocaleString('ar-SA')
+          };
+          populateGrades();
+          applySettingsUI();
+          showToast(`تم ربط وتثبيت ملف (${file.name}) بعدد ${studentsDB.length} طالب`);
+          await saveAllSchoolState();
+        } catch (err) {
+          alert('تعذر قراءة الملف، تأكد من استخدام قالب Excel الصحيح.');
+        }
+        event.target.value = '';
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    async function unlinkStudentsExcel() {
+      if (!confirm('هل تريد فك ارتباط ملف Excel الحالي؟')) return;
+      excelLinkInfo = null;
+      applySettingsUI();
+      showToast('تم فك ارتباط ملف Excel');
+      await saveAllSchoolState();
+    }
+
+    async function resetSampleStudents() {
+      studentsDB = [...DEFAULT_STUDENTS];
+      excelLinkInfo = null;
+      populateGrades();
+      applySettingsUI();
+      showToast('تمت استعادة البيانات التجريبية');
+      await saveAllSchoolState();
     }
 
     function exportToExcel() {
       const filtered = getFilteredRecords();
-      const data = filtered.map((r, i) => ({
+      const rows = filtered.map((r, i) => ({
         'م': i + 1,
         'رقم التصريح': r.id,
         'التاريخ': r.date,
@@ -4112,25 +3852,168 @@
         'الفصل': r.classSection,
         'سبب الاستئذان': r.reason,
         'الوكيل المصرّح': r.deputyName,
-        'اسم المستلم': r.guardianName,
+        'المستلم': r.guardianName,
         'صلة القرابة': r.relation,
         'جوال ولي الأمر': r.guardianPhone,
         'وقت الطلب': r.requestTime,
         'وقت الخروج': r.exitTime,
         'الموظف الإداري': r.adminName || '-',
-        'الحالة': r.status === 'approved' ? 'تم الخروج' : r.status === 'rejected' ? 'مرفوض' : 'بانتظار الاعتماد'
+        'الحالة': r.status === 'approved' ? 'تم الخروج' : r.status === 'rejected' ? 'مرفوض' : 'قيد الانتظار'
       }));
 
       if (typeof XLSX !== 'undefined') {
-        const ws = XLSX.utils.json_to_sheet(data);
+        const ws = XLSX.utils.json_to_sheet(rows);
         const wb = XLSX.utils.book_new();
         if (!wb.Workbook) wb.Workbook = {};
         wb.Workbook.Views = [{ RTL: true }];
-        XLSX.utils.book_append_sheet(wb, ws, 'سجل_الاستئذان');
+        XLSX.utils.book_append_sheet(wb, ws, 'تقرير_الاستئذان');
         XLSX.writeFile(wb, `تقرير_استئذان_الطلاب_${new Date().toISOString().split('T')[0]}.xlsx`);
       }
-      showToast('تم تصدير تقرير Excel بنجاح');
+      showToast('تم تصدير التقرير إلى Excel بنجاح');
     }
+
+    function openSettingsModal() {
+      document.getElementById('setting-school-code').value = settings.schoolCode;
+      document.getElementById('setting-region-name').value = settings.regionName;
+      document.getElementById('setting-school-name').value = settings.schoolName;
+      document.getElementById('setting-principal-name').value = settings.principalName;
+      document.getElementById('setting-deputy-name').value = settings.deputyName;
+      document.getElementById('setting-admin-name').value = settings.adminName;
+      document.getElementById('setting-recovery-email').value = settings.recoveryEmail || '';
+      document.getElementById('setting-deputy-pin').value = settings.deputyPin;
+      document.getElementById('setting-admin-pin').value = settings.adminPin;
+      applySettingsUI();
+      document.getElementById('settings-modal').classList.add('open');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settings-modal').classList.remove('open');
+    }
+
+    async function saveSettings() {
+      const oldCode = settings.schoolCode;
+      const newCode = (document.getElementById('setting-school-code').value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '')) || oldCode;
+
+      settings.schoolCode = newCode;
+      settings.regionName = document.getElementById('setting-region-name').value.trim() || settings.regionName;
+      settings.schoolName = document.getElementById('setting-school-name').value.trim() || settings.schoolName;
+      settings.principalName = document.getElementById('setting-principal-name').value.trim() || settings.principalName;
+      settings.deputyName = document.getElementById('setting-deputy-name').value.trim() || settings.deputyName;
+      settings.adminName = document.getElementById('setting-admin-name').value.trim() || settings.adminName;
+      settings.recoveryEmail = document.getElementById('setting-recovery-email').value.trim();
+      settings.deputyPin = normalizeDigits(document.getElementById('setting-deputy-pin').value) || '1111';
+      settings.adminPin = normalizeDigits(document.getElementById('setting-admin-pin').value) || '2222';
+
+      currentSession.schoolCode = newCode;
+      sessionStorage.setItem('school_perm_session', JSON.stringify(currentSession));
+
+      applySettingsUI();
+      closeSettingsModal();
+      showToast('تم حفظ الإعدادات ومزامنتها سحابياً');
+      await saveAllSchoolState();
+    }
+
+    function applySettingsUI() {
+      document.getElementById('school-subtitle').textContent = `${settings.schoolName} - ${settings.regionName}`;
+      document.getElementById('banner-admin-name').textContent = settings.adminName;
+      document.getElementById('deputyName').value = settings.deputyName;
+      document.getElementById('active-school-code-label').textContent = settings.schoolCode;
+      document.getElementById('students-db-badge').textContent = `${studentsDB.length} طالب مسجل`;
+      document.getElementById('modal-students-count').textContent = studentsDB.length;
+
+      const unlinkedBox = document.getElementById('excel-unlinked-actions');
+      const linkedBanner = document.getElementById('excel-linked-banner');
+      const resetBtn = document.getElementById('btn-reset-sample-students');
+
+      if (excelLinkInfo && excelLinkInfo.fileName) {
+        unlinkedBox.style.display = 'none';
+        linkedBanner.style.display = 'flex';
+        resetBtn.style.display = 'none';
+        document.getElementById('linked-excel-filename').textContent = excelLinkInfo.fileName;
+        document.getElementById('linked-excel-date').textContent = `تاريخ الربط: ${excelLinkInfo.linkedAt}`;
+      } else {
+        unlinkedBox.style.display = 'flex';
+        linkedBanner.style.display = 'none';
+        resetBtn.style.display = 'inline-flex';
+      }
+    }
+
+    async function sendPinsToEmailClient() {
+      const email = document.getElementById('setting-recovery-email').value.trim();
+      if (!email) {
+        alert('يرجى إدخال البريد الإلكتروني أولاً.');
+        return;
+      }
+      const btn = document.getElementById('btn-send-pins-email');
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري الإرسال...`;
+      try {
+        await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(email)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({
+            _subject: `بيانات الدخول لنظام استئذان الطلاب - ${settings.schoolName}`,
+            'رمز المدرسة': settings.schoolCode,
+            'رمز الوكيل': document.getElementById('setting-deputy-pin').value,
+            'رمز الموظف الإداري': document.getElementById('setting-admin-pin').value
+          })
+        });
+        showToast('تم إرسال الرموز السرية إلى صندوق الوارد بنجاح');
+      } catch (e) {
+        showToast('تم حفظ البريد الإلكتروني');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> إرسال الرموز السرية إلى بريدي`;
+      }
+    }
+
+    async function clearAllRecords() {
+      if (!confirm('هل أنت متأكد من مسح سجل الاستئذان بالكامل؟')) return;
+      records = [];
+      refreshAllViews();
+      showToast('تم مسح سجل الاستئذان');
+      await saveAllSchoolState();
+    }
+
+    window.addEventListener('load', () => {
+      checkUrlQuickLink();
+
+      const savedCode = (currentSession.schoolCode || document.getElementById('login-school-code').value || 'NAJRAN-101').trim().toUpperCase();
+      const keys = getStorageKeys(savedCode);
+      try {
+        const localRaw = localStorage.getItem(keys.local);
+        if (localRaw) {
+          const parsed = JSON.parse(localRaw);
+          if (Array.isArray(parsed.records)) records = parsed.records;
+          if (Array.isArray(parsed.studentsDB) && parsed.studentsDB.length > 0) studentsDB = parsed.studentsDB;
+          if (parsed.excelLinkInfo) excelLinkInfo = parsed.excelLinkInfo;
+          if (parsed.settings) settings = { ...settings, ...parsed.settings };
+        }
+      } catch (e) {}
+
+      if (studentsDB.length === 0) {
+        studentsDB = [...DEFAULT_STUDENTS];
+      }
+
+      initSignaturePad('deputy', 'canvas-deputy-sig', 'placeholder-deputy');
+      initSignaturePad('admin', 'canvas-admin-sig', 'placeholder-admin');
+      initSignaturePad('guardian', 'canvas-guardian-sig', 'placeholder-guardian');
+
+      populateGrades();
+      applySettingsUI();
+      updateClock();
+      setInterval(updateClock, 1000);
+      refreshAllViews();
+
+      if (currentSession.loggedIn) {
+        document.getElementById('login-overlay').classList.add('hidden');
+        applyRolePermissions();
+        startLiveAutoSync();
+        fetchSchoolStateFromCloud(currentSession.schoolCode, true).then(res => {
+          if (res && res.data) applyLoadedState(res.data);
+        });
+      }
+    });
   </script>
 </body>
 </html>
