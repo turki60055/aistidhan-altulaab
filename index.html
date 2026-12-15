@@ -150,6 +150,32 @@
       font-weight: 600;
     }
 
+    .forgot-pin-link {
+      display: inline-block;
+      margin-top: 0.5rem;
+      font-size: 0.8rem;
+      color: #1e3a8a;
+      font-weight: 800;
+      cursor: pointer;
+      text-decoration: underline;
+      background: none;
+      border: none;
+    }
+
+    .recovery-box {
+      display: none;
+      margin-top: 0.75rem;
+      padding: 0.85rem;
+      background: #eff6ff;
+      border: 1.5px solid #93c5fd;
+      border-radius: 10px;
+      font-size: 0.82rem;
+    }
+
+    .recovery-box.open {
+      display: block;
+    }
+
     /* Navbar */
     .navbar {
       background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
@@ -975,12 +1001,12 @@
         <div class="role-choice active" id="choice-deputy" onclick="selectLoginRole('deputy')">
           <i class="fa-solid fa-user-tie"></i>
           <span>حساب الوكيل</span>
-          <small>تسجيل الاستئذان ومتابعة الحالة</small>
+          <small>الصلاحيات الكاملة وإدارة النظام</small>
         </div>
         <div class="role-choice" id="choice-admin" onclick="selectLoginRole('admin')">
           <i class="fa-solid fa-shield-halved"></i>
           <span>الموظف الإداري</span>
-          <small>اعتماد الخروج والتقارير</small>
+          <small>اعتماد الخروج والطباعة والإحصائيات</small>
         </div>
       </div>
 
@@ -991,8 +1017,8 @@
         </div>
 
         <div class="form-group mb-2">
-          <label><i class="fa-solid fa-id-badge"></i> اسم المستخدم (الوكيل أو الموظف الإداري)</label>
-          <input type="text" id="login-user-name" required placeholder="اكتب اسمك الكامل..." />
+          <label><i class="fa-solid fa-id-badge"></i> اسم المستخدم (اختياري - يُجلب المعتمد تلقائياً)</label>
+          <input type="text" id="login-user-name" placeholder="يُجلب الاسم المعتمد من الإعدادات أو اكتبه هنا" />
         </div>
 
         <div class="form-group mb-2">
@@ -1005,10 +1031,27 @@
         </button>
       </form>
 
+      <div style="text-align:center;">
+        <button type="button" class="forgot-pin-link" onclick="toggleRecoveryBox()">
+          <i class="fa-solid fa-envelope-open-text"></i> نسيت الرمز السري؟ استعادة عبر البريد الإلكتروني
+        </button>
+      </div>
+
+      <div id="recovery-box" class="recovery-box">
+        <div class="form-group mb-2">
+          <label>أدخل البريد الإلكتروني المسجل في إعدادات المدرسة:</label>
+          <input type="email" id="recovery-email-input" placeholder="example@email.com" />
+        </div>
+        <button type="button" class="btn btn-success btn-sm btn-block" onclick="recoverPinsByEmail()">
+          <i class="fa-solid fa-paper-plane"></i> إرسال واستعادة الرموز السرية على البريد
+        </button>
+        <div id="recovery-result" style="margin-top:0.55rem;font-weight:800;color:#0f172a;"></div>
+      </div>
+
       <div class="login-hint-box">
-        <strong>رموز الدخول الافتراضية لأول مرة (ثم تُعتمد رموزك الجديدة في كل الأجهزة):</strong><br/>
-        • رمز دخول <strong>الوكيل</strong>: <code>1111</code> | رمز دخول <strong>الموظف الإداري</strong>: <code>2222</code><br/>
-        • كل مدرسة لها مساحة بيانات مستقلة تماماً ومجانية 100% حسب <strong>رمز المدرسة</strong>.
+        <strong>رموز الدخول الافتراضية لأول مرة (ويتحكم بها الوكيل من الإعدادات):</strong><br/>
+        • رمز دخول <strong>الوكيل (صلاحيات كاملة)</strong>: <code>1111</code> | <strong>الموظف الإداري</strong>: <code>2222</code><br/>
+        • كل مدرسة لها مساحة بيانات مستقلة ومجانية 100% حسب <strong>رمز المدرسة</strong>.
       </div>
     </div>
   </div>
@@ -1321,7 +1364,7 @@
       </div>
 
       <div class="settings-section">
-        <h4><i class="fa-solid fa-building-columns"></i> بيانات المدرسة والموظفين (تظهر في الترويسة)</h4>
+        <h4><i class="fa-solid fa-building-columns"></i> بيانات المدرسة وأسماء المستخدمين (تظهر في الترويسة)</h4>
         <div class="form-row">
           <div class="form-group">
             <label>إدارة التعليم / المنطقة</label>
@@ -1334,31 +1377,42 @@
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label>اسم الموظف الإداري (المسؤول عن البوابة والتقارير)</label>
-            <input type="text" id="setting-admin-name" />
-          </div>
-          <div class="form-group">
-            <label>اسم الوكيل الافتراضي</label>
+            <label>اسم مستخدم الوكيل المعتمد</label>
             <input type="text" id="setting-deputy-name" />
           </div>
+          <div class="form-group">
+            <label>اسم مستخدم الموظف الإداري المعتمد</label>
+            <input type="text" id="setting-admin-name" />
+          </div>
         </div>
-        <div class="form-group">
-          <label>اسم مدير المدرسة</label>
-          <input type="text" id="setting-principal-name" />
+        <div class="form-row">
+          <div class="form-group">
+            <label>اسم مدير المدرسة</label>
+            <input type="text" id="setting-principal-name" />
+          </div>
+          <div class="form-group">
+            <label><i class="fa-solid fa-envelope"></i> البريد الإلكتروني لاستعادة الرموز السرية</label>
+            <input type="email" id="setting-recovery-email" placeholder="example@gmail.com" />
+          </div>
         </div>
       </div>
 
       <div class="settings-section">
-        <h4><i class="fa-solid fa-lock"></i> رموز الصلاحيات الخاصة بالمدرسة (PIN)</h4>
+        <h4><i class="fa-solid fa-lock"></i> تغيير الرموز السرية للصلاحيات (PIN)</h4>
         <div class="form-row">
           <div class="form-group">
-            <label>رمز دخول الوكيل (PIN)</label>
+            <label>رمز دخول الوكيل (PIN - صلاحيات كاملة)</label>
             <input type="text" id="setting-deputy-pin" />
           </div>
           <div class="form-group">
-            <label>رمز دخول الموظف الإداري (PIN)</label>
+            <label>رمز دخول الموظف الإداري (PIN - البوابة والإحصائيات)</label>
             <input type="text" id="setting-admin-pin" />
           </div>
+        </div>
+        <div style="margin-top:0.5rem;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="sendPinsToEmailClient()">
+            <i class="fa-solid fa-envelope"></i> إرسال نسخة من بيانات الدخول والرموز السرية لبريدي الإلكتروني
+          </button>
         </div>
       </div>
 
@@ -1423,6 +1477,7 @@
       principalName: 'أ. جمال عبدالله عسيري',
       adminName: 'أ. تركي محمد بالحارث',
       deputyName: 'أ. فهد العتيبي',
+      recoveryEmail: '',
       deputyPin: '1111',
       adminPin: '2222'
     };
@@ -1488,6 +1543,84 @@
       selectedLoginRole = role;
       document.getElementById('choice-deputy').classList.toggle('active', role === 'deputy');
       document.getElementById('choice-admin').classList.toggle('active', role === 'admin');
+    }
+
+    function toggleRecoveryBox() {
+      document.getElementById('recovery-box').classList.toggle('open');
+    }
+
+    async function recoverPinsByEmail() {
+      const schoolCode = document.getElementById('login-school-code').value.trim().toUpperCase();
+      const enteredEmail = document.getElementById('recovery-email-input').value.trim().toLowerCase();
+      const resBox = document.getElementById('recovery-result');
+
+      if (!schoolCode || !enteredEmail) {
+        resBox.innerHTML = `<span style="color:#b91c1c;">يرجى إدخال رمز المدرسة والبريد الإلكتروني المسجل.</span>`;
+        return;
+      }
+
+      resBox.innerHTML = `جاري التحقق من البريد الإلكتروني للمدرسة...`;
+      const keys = getStorageKeys(schoolCode);
+      let effectiveSettings = JSON.parse(localStorage.getItem(keys.settingsKey)) || { ...settings };
+      const remoteData = await fetchRemoteSchoolData(keys);
+      if (remoteData && remoteData.settings) {
+        effectiveSettings = { ...effectiveSettings, ...remoteData.settings };
+      }
+
+      const savedEmail = String(effectiveSettings.recoveryEmail || '').trim().toLowerCase();
+      if (!savedEmail) {
+        resBox.innerHTML = `<span style="color:#b91c1c;">لم يتم تسجيل بريد إلكتروني للاستعادة في إعدادات هذه المدرسة بعد.</span>`;
+        return;
+      }
+
+      if (enteredEmail !== savedEmail) {
+        resBox.innerHTML = `<span style="color:#b91c1c;">البريد الإلكتروني المدخل غير مطابق للبريد المسجل لهذه المدرسة!</span>`;
+        return;
+      }
+
+      const subject = encodeURIComponent(`استعادة رموز الدخول - نظام استئذان الطلاب (${schoolCode})`);
+      const body = encodeURIComponent(
+        `مرحباً،\nفيما يلي بيانات الدخول المعتمدة لمدرسة (${effectiveSettings.schoolName}):\n` +
+        `• رمز المدرسة: ${schoolCode}\n` +
+        `• اسم الوكيل: ${effectiveSettings.deputyName} | الرمز السري: ${effectiveSettings.deputyPin}\n` +
+        `• اسم الموظف الإداري: ${effectiveSettings.adminName} | الرمز السري: ${effectiveSettings.adminPin}\n`
+      );
+
+      resBox.innerHTML = `
+        <div style="background:#dcfce7;border:1px solid #86efac;padding:0.6rem;border-radius:8px;color:#166534;">
+          تم التحقق من بريدك بنجاح!<br/>
+          • رمز الوكيل (<strong>${effectiveSettings.deputyName}</strong>): <code>${effectiveSettings.deputyPin}</code><br/>
+          • رمز الموظف الإداري (<strong>${effectiveSettings.adminName}</strong>): <code>${effectiveSettings.adminPin}</code><br/>
+          <a href="mailto:${savedEmail}?subject=${subject}&body=${body}" style="display:inline-block;margin-top:0.4rem;color:#1e3a8a;text-decoration:underline;">
+            اضغط هنا لإرسال نسخة إلى تطبيق البريد الإلكتروني لديك
+          </a>
+        </div>
+      `;
+    }
+
+    function sendPinsToEmailClient() {
+      const email = document.getElementById('setting-recovery-email').value.trim();
+      if (!email) {
+        showToast('يرجى كتابة البريد الإلكتروني أولاً في خانة البريد الإلكتروني');
+        return;
+      }
+      const dName = document.getElementById('setting-deputy-name').value.trim();
+      const aName = document.getElementById('setting-admin-name').value.trim();
+      const dPin = document.getElementById('setting-deputy-pin').value.trim();
+      const aPin = document.getElementById('setting-admin-pin').value.trim();
+      const sName = document.getElementById('setting-school-name').value.trim();
+      const schoolCode = currentSession.schoolCode;
+
+      const subject = encodeURIComponent(`بيانات الدخول والرموز السرية - ${sName}`);
+      const body = encodeURIComponent(
+        `بيانات الدخول المعتمدة لنظام استئذان الطلاب:\n` +
+        `• المدرسة: ${sName}\n` +
+        `• رمز المدرسة: ${schoolCode}\n` +
+        `• حساب الوكيل (${dName}): الرمز السري = ${dPin}\n` +
+        `• حساب الموظف الإداري (${aName}): الرمز السري = ${aPin}\n`
+      );
+      window.location.href = `mailto:${email}?subject=${subject}&body=${body}`;
+      showToast('تم فتح تطبيق البريد الإلكتروني لإرسال نسخة من الرموز السرية');
     }
 
     function getStorageKeys(schoolCode) {
@@ -1581,7 +1714,9 @@
         settings.adminName = userName;
       }
 
-      // Enforce Role-Based UI Visibility
+      // Enforce Role-Based UI Visibility:
+      // الوكيل: يمتلك الصلاحيات الكاملة (نموذج الاستئذان + متابعة البوابة + الإحصائيات + الإعدادات والطلاب وتغيير الأسماء والرموز)
+      // الموظف الإداري: يظهر له فقط شاشة البوابة للموافقة على خروج الطلاب والطباعة + شاشة الإحصائيات والطباعة
       const navDeputy = document.getElementById('nav-tab-deputy');
       const navAdmin = document.getElementById('nav-tab-admin');
       const navReports = document.getElementById('nav-tab-reports');
@@ -1589,15 +1724,15 @@
 
       if (role === 'deputy') {
         navDeputy.classList.remove('hidden-role');
-        navAdmin.classList.add('hidden-role');
-        navReports.classList.add('hidden-role');
-        navSettings.style.display = 'none';
-        switchTab('deputy');
-      } else {
-        navDeputy.classList.remove('hidden-role');
         navAdmin.classList.remove('hidden-role');
         navReports.classList.remove('hidden-role');
         navSettings.style.display = 'inline-flex';
+        switchTab('deputy');
+      } else {
+        navDeputy.classList.add('hidden-role');
+        navAdmin.classList.remove('hidden-role');
+        navReports.classList.remove('hidden-role');
+        navSettings.style.display = 'none';
         switchTab('admin');
       }
 
@@ -2048,8 +2183,8 @@
     }
 
     function handleDecision(id, decision) {
-      if (currentSession.role !== 'admin') {
-        showToast('عذراً، اعتماد خروج الطلاب متاح للموظف الإداري فقط!');
+      if (currentSession.role !== 'admin' && currentSession.role !== 'deputy') {
+        showToast('عذراً، لا تملك صلاحية تنفيذ هذا الإجراء!');
         return;
       }
 
@@ -2058,7 +2193,9 @@
 
       const now = new Date();
       records[idx].status = decision;
-      records[idx].adminName = settings.adminName;
+      records[idx].adminName = currentSession.role === 'admin'
+        ? (currentSession.userName || settings.adminName)
+        : settings.adminName;
       records[idx].adminNotes = decision === 'approved' ? 'تم التحقق من هوية المستلم والسماح بالخروج' : 'مرفوض من الإدارة';
       records[idx].exitTime = decision === 'approved'
         ? now.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })
@@ -2238,26 +2375,50 @@
     }
 
     /* =========================================================
-       UNIFIED OFFICIAL HEADER + DOUBLE FRAME FOR PERMIT & REPORT
+       SETTINGS MODAL (FULL ACCESS FOR DEPUTY ONLY)
        ========================================================= */
-    function buildUnifiedOfficialHeader(leftTopLine, leftBottomLine) {
-      return `
-        <div class="unified-official-header">
-          <div class="header-right-info">
-            <div>المملكة العربية السعودية</div>
-            <div>وزارة التعليم</div>
-            <div>${settings.regionName}</div>
-            <div>${settings.schoolName}</div>
-          </div>
-          <div class="header-center-logo">
-            <img src="${MINISTRY_LOGO}" alt="شعار وزارة التعليم" onerror="this.style.display='none'" />
-          </div>
-          <div class="header-left-info">
-            <div>${leftTopLine}</div>
-            <div>${leftBottomLine}</div>
-          </div>
-        </div>
-      `;
+    function openSettingsModal() {
+      if (currentSession.role !== 'deputy') {
+        showToast('الإعدادات وإدارة الصلاحيات متاحة لحساب الوكيل فقط');
+        return;
+      }
+      document.getElementById('setting-region-name').value = settings.regionName;
+      document.getElementById('setting-school-name').value = settings.schoolName;
+      document.getElementById('setting-principal-name').value = settings.principalName;
+      document.getElementById('setting-admin-name').value = settings.adminName;
+      document.getElementById('setting-deputy-name').value = settings.deputyName;
+      document.getElementById('setting-recovery-email').value = settings.recoveryEmail || '';
+      document.getElementById('setting-deputy-pin').value = settings.deputyPin || '1111';
+      document.getElementById('setting-admin-pin').value = settings.adminPin || '2222';
+      document.getElementById('modal-students-count').textContent = studentsDB.length;
+      document.getElementById('settings-modal').classList.add('open');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settings-modal').classList.remove('open');
+    }
+
+    function saveSettings() {
+      if (currentSession.role !== 'deputy') return;
+
+      settings.regionName = document.getElementById('setting-region-name').value.trim() || settings.regionName;
+      settings.schoolName = document.getElementById('setting-school-name').value.trim() || settings.schoolName;
+      settings.principalName = document.getElementById('setting-principal-name').value.trim() || settings.principalName;
+      settings.adminName = document.getElementById('setting-admin-name').value.trim() || settings.adminName;
+      settings.deputyName = document.getElementById('setting-deputy-name').value.trim() || settings.deputyName;
+      settings.recoveryEmail = document.getElementById('setting-recovery-email').value.trim();
+      settings.deputyPin = document.getElementById('setting-deputy-pin').value.trim() || '1111';
+      settings.adminPin = document.getElementById('setting-admin-pin').value.trim() || '2222';
+
+      if (currentSession.role === 'deputy') {
+        currentSession.userName = settings.deputyName;
+        sessionStorage.setItem('school_perm_session', JSON.stringify(currentSession));
+      }
+
+      saveAllSchoolState();
+      applySettingsUI();
+      closeSettingsModal();
+      showToast('تم حفظ الإعدادات وأسماء المستخدمين والرموز السرية ومزامنتها');
     }
 
     function buildPermitHTML(r) {
