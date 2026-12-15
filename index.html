@@ -1392,12 +1392,22 @@
         <h4><i class="fa-solid fa-building-columns"></i> بيانات المدرسة وأسماء المستخدمين (تظهر في الترويسة)</h4>
         <div class="form-row">
           <div class="form-group">
+            <label><i class="fa-solid fa-school"></i> رمز المدرسة الخاص (يُستخدم للدخول وعزل البيانات)</label>
+            <input type="text" id="setting-school-code" style="text-transform:uppercase;direction:ltr;text-align:right;" placeholder="مثال: NAJRAN-101" />
+          </div>
+          <div class="form-group">
             <label>إدارة التعليم / المنطقة</label>
             <input type="text" id="setting-region-name" />
           </div>
+        </div>
+        <div class="form-row">
           <div class="form-group">
             <label>اسم المدرسة</label>
             <input type="text" id="setting-school-name" />
+          </div>
+          <div class="form-group">
+            <label>اسم مدير المدرسة</label>
+            <input type="text" id="setting-principal-name" />
           </div>
         </div>
         <div class="form-row">
@@ -1410,15 +1420,9 @@
             <input type="text" id="setting-admin-name" />
           </div>
         </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label>اسم مدير المدرسة</label>
-            <input type="text" id="setting-principal-name" />
-          </div>
-          <div class="form-group">
-            <label><i class="fa-solid fa-envelope"></i> البريد الإلكتروني لاستعادة الرموز السرية</label>
-            <input type="email" id="setting-recovery-email" placeholder="example@gmail.com" />
-          </div>
+        <div class="form-group">
+          <label><i class="fa-solid fa-envelope"></i> البريد الإلكتروني لاستعادة الرموز السرية</label>
+          <input type="email" id="setting-recovery-email" placeholder="example@gmail.com" />
         </div>
       </div>
 
@@ -1610,17 +1614,65 @@
         `• اسم الوكيل: ${effectiveSettings.deputyName} | الرمز السري: ${effectiveSettings.deputyPin}\n` +
         `• اسم الموظف الإداري: ${effectiveSettings.adminName} | الرمز السري: ${effectiveSettings.adminPin}\n`
       );
+      const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(savedEmail)}&su=${subject}&body=${body}`;
+      const yahooUrl = `https://compose.mail.yahoo.com/?to=${encodeURIComponent(savedEmail)}&subject=${subject}&body=${body}`;
 
       resBox.innerHTML = `
-        <div style="background:#dcfce7;border:1px solid #86efac;padding:0.6rem;border-radius:8px;color:#166534;">
+        <div style="background:#dcfce7;border:1px solid #86efac;padding:0.65rem;border-radius:8px;color:#166534;">
           تم التحقق من بريدك بنجاح!<br/>
           • رمز الوكيل (<strong>${effectiveSettings.deputyName}</strong>): <code>${effectiveSettings.deputyPin}</code><br/>
           • رمز الموظف الإداري (<strong>${effectiveSettings.adminName}</strong>): <code>${effectiveSettings.adminPin}</code><br/>
-          <a href="mailto:${savedEmail}?subject=${subject}&body=${body}" style="display:inline-block;margin-top:0.4rem;color:#1e3a8a;text-decoration:underline;">
-            اضغط هنا لإرسال نسخة إلى تطبيق البريد الإلكتروني لديك
-          </a>
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-top:0.5rem;">
+            <a href="${gmailUrl}" target="_blank" rel="noopener" class="btn btn-danger btn-sm" style="text-decoration:none;">
+              <i class="fa-brands fa-google"></i> إرسال عبر Gmail
+            </a>
+            <a href="${yahooUrl}" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="text-decoration:none;">
+              <i class="fa-solid fa-envelope"></i> إرسال عبر Yahoo
+            </a>
+            <button type="button" class="btn btn-outline btn-sm" onclick="copyPinsInfo('${schoolCode}', '${effectiveSettings.deputyName}', '${effectiveSettings.deputyPin}', '${effectiveSettings.adminName}', '${effectiveSettings.adminPin}')">
+              <i class="fa-solid fa-copy"></i> نسخ البيانات
+            </button>
+          </div>
         </div>
       `;
+    }
+
+    function copyPinsInfo(schoolCode, dName, dPin, aName, aPin) {
+      const text = `بيانات الدخول لنظام استئذان الطلاب:\nرمز المدرسة: ${schoolCode}\nالوكيل (${dName}): ${dPin}\nالموظف الإداري (${aName}): ${aPin}`;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('تم نسخ بيانات الدخول والرموز السرية إلى الحافظة!');
+    }
+
+    function sendPinsToEmailClient() {
+      const email = document.getElementById('setting-recovery-email').value.trim();
+      if (!email) {
+        showToast('يرجى كتابة البريد الإلكتروني أولاً في خانة البريد الإلكتروني');
+        return;
+      }
+      const dName = document.getElementById('setting-deputy-name').value.trim();
+      const aName = document.getElementById('setting-admin-name').value.trim();
+      const dPin = document.getElementById('setting-deputy-pin').value.trim();
+      const aPin = document.getElementById('setting-admin-pin').value.trim();
+      const sName = document.getElementById('setting-school-name').value.trim();
+      const schoolCode = (document.getElementById('setting-school-code').value.trim() || currentSession.schoolCode).toUpperCase();
+
+      const subject = encodeURIComponent(`بيانات الدخول والرموز السرية - ${sName}`);
+      const body = encodeURIComponent(
+        `بيانات الدخول المعتمدة لنظام استئذان الطلاب:\n` +
+        `• المدرسة: ${sName}\n` +
+        `• رمز المدرسة: ${schoolCode}\n` +
+        `• حساب الوكيل (${dName}): الرمز السري = ${dPin}\n` +
+        `• حساب الموظف الإداري (${aName}): الرمز السري = ${aPin}\n`
+      );
+      const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${subject}&body=${body}`;
+      window.open(gmailUrl, '_blank', 'noopener');
+      copyPinsInfo(schoolCode, dName, dPin, aName, aPin);
+      showToast('تم فتح بريد Gmail في المتصفح ونسخ البيانات للحافظة');
     }
 
     function sendPinsToEmailClient() {
@@ -2407,6 +2459,7 @@
         showToast('الإعدادات وإدارة الصلاحيات متاحة لحساب الوكيل فقط');
         return;
       }
+      document.getElementById('setting-school-code').value = currentSession.schoolCode;
       document.getElementById('setting-region-name').value = settings.regionName;
       document.getElementById('setting-school-name').value = settings.schoolName;
       document.getElementById('setting-principal-name').value = settings.principalName;
@@ -2417,6 +2470,54 @@
       document.getElementById('setting-admin-pin').value = settings.adminPin || '2222';
       document.getElementById('modal-students-count').textContent = studentsDB.length;
       document.getElementById('settings-modal').classList.add('open');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settings-modal').classList.remove('open');
+    }
+
+    function saveSettings() {
+      if (currentSession.role !== 'deputy') return;
+
+      const rawNewCode = document.getElementById('setting-school-code').value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      if (!rawNewCode) {
+        showToast('يرجى إدخال رمز مدرسة صالح (أحرف إنجليزية وأرقام فقط)');
+        return;
+      }
+
+      const oldCode = currentSession.schoolCode;
+      settings.regionName = document.getElementById('setting-region-name').value.trim() || settings.regionName;
+      settings.schoolName = document.getElementById('setting-school-name').value.trim() || settings.schoolName;
+      settings.principalName = document.getElementById('setting-principal-name').value.trim() || settings.principalName;
+      settings.adminName = document.getElementById('setting-admin-name').value.trim() || settings.adminName;
+      settings.deputyName = document.getElementById('setting-deputy-name').value.trim() || settings.deputyName;
+      settings.recoveryEmail = document.getElementById('setting-recovery-email').value.trim();
+      settings.deputyPin = document.getElementById('setting-deputy-pin').value.trim() || '1111';
+      settings.adminPin = document.getElementById('setting-admin-pin').value.trim() || '2222';
+
+      if (rawNewCode !== oldCode) {
+        currentSession.schoolCode = rawNewCode;
+        document.getElementById('active-school-code-label').textContent = rawNewCode;
+        document.getElementById('login-school-code').value = rawNewCode;
+
+        const newKeys = getStorageKeys(rawNewCode);
+        if (window.cloudSyncTimer) clearInterval(window.cloudSyncTimer);
+        window.cloudSyncTimer = setInterval(() => pullCloudData(newKeys), 5000);
+      }
+
+      if (currentSession.role === 'deputy') {
+        currentSession.userName = settings.deputyName;
+      }
+      sessionStorage.setItem('school_perm_session', JSON.stringify(currentSession));
+
+      saveAllSchoolState();
+      applySettingsUI();
+      closeSettingsModal();
+      showToast(
+        rawNewCode !== oldCode
+          ? `تم تغيير رمز المدرسة إلى (${rawNewCode}) ونقل كافة البيانات والطلاب إليه بنجاح`
+          : 'تم حفظ الإعدادات وأسماء المستخدمين والرموز السرية ومزامنتها'
+      );
     }
 
     function closeSettingsModal() {
