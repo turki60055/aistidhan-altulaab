@@ -1006,9 +1006,9 @@
       </form>
 
       <div class="login-hint-box">
-        <strong>رموز الدخول الافتراضية (قابلة للتغيير من الإعدادات):</strong><br/>
+        <strong>رموز الدخول الافتراضية لأول مرة (ثم تُعتمد رموزك الجديدة في كل الأجهزة):</strong><br/>
         • رمز دخول <strong>الوكيل</strong>: <code>1111</code> | رمز دخول <strong>الموظف الإداري</strong>: <code>2222</code><br/>
-        • كل مدرسة لها مساحة بيانات مستقلة تماماً حسب <strong>رمز المدرسة</strong>.
+        • كل مدرسة لها مساحة بيانات مستقلة تماماً ومجانية 100% حسب <strong>رمز المدرسة</strong>.
       </div>
     </div>
   </div>
@@ -1404,7 +1404,8 @@
 
   <script>
     const MINISTRY_LOGO = "https://imgg.io/images/2026/10/08/3a569384448cf40c2b220b57f6fb5653.png";
-    const CLOUD_SYNC_URL = "https://kvdb.io/A9x7P2mQ8wL4vR6nT1zK5j"; // Free real-time key-value sync
+    const CLOUD_SYNC_URL = "https://jsonblob.com/api/jsonBlob";
+    const KV_FALLBACK_URL = "https://kvdb.io/A9x7P2mQ8wL4vR6nT1zK5j";
 
     let currentSession = JSON.parse(sessionStorage.getItem('school_perm_session')) || {
       loggedIn: false,
@@ -1499,34 +1500,64 @@
       };
     }
 
-    function handleLogin(e) {
+    async function fetchRemoteSchoolData(keys) {
+      try {
+        const res = await fetch(`${KV_FALLBACK_URL}/${keys.cloudKey}?t=${Date.now()}`, {
+          cache: 'no-store'
+        });
+        if (res.ok) {
+          return await res.json();
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    async function handleLogin(e) {
       e.preventDefault();
-      const schoolCode = document.getElementById('login-school-code').value.trim().toUpperCase();
-      const userName = document.getElementById('login-user-name').value.trim();
-      const pin = document.getElementById('login-pin').value.trim();
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      const originalBtnHTML = submitBtn.innerHTML;
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري التحقق والمزامنة...`;
 
-      if (!schoolCode) return;
+      try {
+        const schoolCode = document.getElementById('login-school-code').value.trim().toUpperCase();
+        const userName = document.getElementById('login-user-name').value.trim();
+        const pin = document.getElementById('login-pin').value.trim();
 
-      const keys = getStorageKeys(schoolCode);
-      const savedSettings = JSON.parse(localStorage.getItem(keys.settingsKey)) || settings;
+        if (!schoolCode) return;
 
-      const expectedPin = selectedLoginRole === 'deputy'
-        ? (savedSettings.deputyPin || '1111')
-        : (savedSettings.adminPin || '2222');
+        const keys = getStorageKeys(schoolCode);
+        let effectiveSettings = JSON.parse(localStorage.getItem(keys.settingsKey)) || { ...settings };
 
-      if (pin !== expectedPin) {
-        showToast('رمز الدخول السري (PIN) غير صحيح لهذا الحساب!');
-        return;
+        // جلب آخر إعدادات ورموز سرية محفوظة للمدرسة من السحابة قبل التحقق من الرمز
+        const remoteData = await fetchRemoteSchoolData(keys);
+        if (remoteData && remoteData.settings) {
+          effectiveSettings = { ...effectiveSettings, ...remoteData.settings };
+          localStorage.setItem(keys.settingsKey, JSON.stringify(effectiveSettings));
+        }
+
+        const expectedPin = selectedLoginRole === 'deputy'
+          ? String(effectiveSettings.deputyPin || '1111').trim()
+          : String(effectiveSettings.adminPin || '2222').trim();
+
+        if (pin !== expectedPin) {
+          showToast('رمز الدخول السري (PIN) غير صحيح! تأكد من إدخال الرمز المعتمد لمدرستك.');
+          return;
+        }
+
+        settings = effectiveSettings;
+        currentSession = {
+          loggedIn: true,
+          role: selectedLoginRole,
+          schoolCode,
+          userName
+        };
+        sessionStorage.setItem('school_perm_session', JSON.stringify(currentSession));
+        await initializeSchoolWorkspace(schoolCode, selectedLoginRole, userName);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnHTML;
       }
-
-      currentSession = {
-        loggedIn: true,
-        role: selectedLoginRole,
-        schoolCode,
-        userName
-      };
-      sessionStorage.setItem('school_perm_session', JSON.stringify(currentSession));
-      initializeSchoolWorkspace(schoolCode, selectedLoginRole, userName);
     }
 
     async function initializeSchoolWorkspace(schoolCode, role, userName) {
@@ -1591,7 +1622,7 @@
     async function pushCloudData(keys) {
       try {
         const payload = { records, studentsDB, settings, updatedAt: Date.now() };
-        await fetch(`${CLOUD_SYNC_URL}/${keys.cloudKey}`, {
+        await fetch(`${KV_FALLBACK_URL}/${keys.cloudKey}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
@@ -1601,10 +1632,16 @@
 
     async function pullCloudData(keys) {
       try {
-        const res = await fetch(`${CLOUD_SYNC_URL}/${keys.cloudKey}`);
-        if (!res.ok) return;
-        const data = await res.json();
-        if (data && Array.isArray(data.records)) {
+        const data = await fetchRemoteSchoolData(keys);
+        if (!data) return;
+
+        if (data.settings) {
+          settings = { ...settings, ...data.settings };
+          localStorage.setItem(keys.settingsKey, JSON.stringify(settings));
+          applySettingsUI();
+        }
+
+        if (Array.isArray(data.records)) {
           const prevPending = records.filter(r => r.status === 'pending').length;
           records = data.records;
           localStorage.setItem(keys.recordsKey, JSON.stringify(records));
