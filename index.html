@@ -1994,10 +1994,10 @@
 
         <div class="form-group mb-2">
           <label><i class="fa-solid fa-key"></i> رمز الدخول السري (PIN)</label>
-          <input type="password" id="login-pin" required placeholder="أدخل رمز الصلاحية..." />
+          <input type="text" inputmode="numeric" pattern="[0-9]*" id="login-pin" required placeholder="أدخل رمز الصلاحية..." style="-webkit-text-security:disc;" autocomplete="off" />
         </div>
 
-        <button type="submit" class="btn btn-primary btn-block">
+        <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block">
           <i class="fa-solid fa-right-to-bracket"></i> تسجيل الدخول للنظام
         </button>
       </form>
@@ -2485,7 +2485,7 @@
 
   <script>
     const MINISTRY_LOGO = "https://imgg.io/images/2026/10/08/3a569384448cf40c2b220b57f6fb5653.png";
-    const CLOUD_SYNC_URL = "https://jsonblob.com/api/jsonBlob";
+    const CLOUD_API_BASE = "https://api.keyvalue.xyz";
     const KV_FALLBACK_URL = "https://kvdb.io/A9x7P2mQ8wL4vR6nT1zK5j";
 
     let currentSession = JSON.parse(sessionStorage.getItem('school_perm_session')) || {
@@ -2696,72 +2696,179 @@
     }
 
     function getStorageKeys(code) {
-      const safeCode = (code || 'NAJRAN-101').trim().toUpperCase();
+      const safeCode = (code || 'NAJRAN-101').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
       return {
         local: `school_perm_state_${safeCode}`,
+        kvKeyUrl: `school_perm_kv_url_${safeCode}`,
         cloud: `${KV_FALLBACK_URL}/school_${encodeURIComponent(safeCode)}`
       };
     }
 
+    function normalizeDigits(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+        .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+        .trim();
+    }
+
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 6000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { ...options, signal: controller.signal });
+        clearTimeout(timer);
+        return res;
+      } catch (err) {
+        clearTimeout(timer);
+        throw err;
+      }
+    }
+
     async function fetchSchoolStateFromCloud(code) {
       const keys = getStorageKeys(code);
+      // 1. Primary Cloud Fetch (KVDB with cache-busting timestamp for mobile browsers)
       try {
-        const res = await fetch(keys.cloud, { method: 'GET', cache: 'no-store' });
+        const res = await fetchWithTimeout(`${keys.cloud}?t=${Date.now()}`, {
+          method: 'GET',
+          mode: 'cors',
+          cache: 'no-store'
+        }, 6500);
         if (res.ok) {
-          const data = await res.json();
-          if (data && typeof data === 'object') {
-            localStorage.setItem(keys.local, JSON.stringify(data));
-            return data;
+          const text = await res.text();
+          if (text && text.trim().startsWith('{')) {
+            const data = JSON.parse(text);
+            if (data && typeof data === 'object') {
+              localStorage.setItem(keys.local, JSON.stringify(data));
+              return { data, source: 'cloud' };
+            }
           }
         }
       } catch (e) {}
+
+      // 2. Fallback to LocalStorage
       const localRaw = localStorage.getItem(keys.local);
-      return localRaw ? JSON.parse(localRaw) : null;
+      if (localRaw) {
+        try {
+          return { data: JSON.parse(localRaw), source: 'local' };
+        } catch (e) {}
+      }
+      return { data: null, source: 'none' };
     }
 
     async function saveAllSchoolState() {
       const code = currentSession.schoolCode || 'NAJRAN-101';
       const keys = getStorageKeys(code);
-      const payload = {
+      const pill = document.getElementById('sync-status-pill');
+
+      // Compact payload (exclude heavy base64 signatures from cloud sync if size exceeds limit, keep in local)
+      const lightRecords = records.slice(0, 120).map(r => ({
+        ...r,
+        deputySig: r.deputySig && r.deputySig.length > 35000 ? '' : r.deputySig,
+        adminSig: r.adminSig && r.adminSig.length > 35000 ? '' : r.adminSig,
+        guardianSig: r.guardianSig && r.guardianSig.length > 35000 ? '' : r.guardianSig
+      }));
+
+      const fullPayload = {
         records,
         studentsDB,
         excelLinkInfo,
         settings,
         updatedAt: Date.now()
       };
-      localStorage.setItem(keys.local, JSON.stringify(payload));
+
+      const cloudPayload = {
+        records: lightRecords,
+        studentsDB: studentsDB.slice(0, 800),
+        excelLinkInfo,
+        settings,
+        updatedAt: Date.now()
+      };
+
       try {
-        await fetch(keys.cloud, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
+        localStorage.setItem(keys.local, JSON.stringify(fullPayload));
       } catch (e) {}
+
+      try {
+        const res = await fetchWithTimeout(keys.cloud, {
+          method: 'POST',
+          mode: 'cors',
+          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+          body: JSON.stringify(cloudPayload)
+        }, 7000);
+        if (res.ok && pill) {
+          pill.style.borderColor = 'rgba(52, 211, 153, 0.7)';
+          pill.title = 'تمت المزامنة السحابية بنجاح';
+        }
+      } catch (e) {
+        if (pill) {
+          pill.style.borderColor = 'rgba(251, 191, 36, 0.7)';
+          pill.title = 'محفوظ محلياً (تعذر الاتصال بالسحابة)';
+        }
+      }
       refreshAllViews();
     }
 
     async function handleLogin(e) {
       e.preventDefault();
-      const code = document.getElementById('login-school-code').value.trim().toUpperCase() || 'NAJRAN-101';
-      const userNameInput = document.getElementById('login-user-name').value.trim();
-      const pinInput = document.getElementById('login-pin').value.trim();
-
-      const cloudState = await fetchSchoolStateFromCloud(code);
-      if (cloudState) {
-        if (cloudState.settings) settings = { ...settings, ...cloudState.settings };
-        if (Array.isArray(cloudState.records)) records = cloudState.records;
-        if (Array.isArray(cloudState.studentsDB)) studentsDB = cloudState.studentsDB;
-        if (cloudState.excelLinkInfo) excelLinkInfo = cloudState.excelLinkInfo;
+      const btn = document.getElementById('login-submit-btn');
+      const origBtnHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري جلب بيانات المدرسة من السحابة...';
       }
 
-      const expectedPin = selectedLoginRole === 'deputy' ? String(settings.deputyPin) : String(settings.adminPin);
-      if (pinInput !== expectedPin) {
-        showToast('رمز الدخول السري (PIN) غير صحيح لهذه الصلاحية!');
-        return;
-      }
+      try {
+        const code = normalizeDigits(document.getElementById('login-school-code').value).toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'NAJRAN-101';
+        const userNameInput = document.getElementById('login-user-name').value.trim();
+        const pinInput = normalizeDigits(document.getElementById('login-pin').value);
 
-      const resolvedName = userNameInput || (selectedLoginRole === 'deputy' ? settings.deputyName : settings.adminName);
-      initializeSchoolWorkspace(code, selectedLoginRole, resolvedName);
+        // Reset settings to defaults before loading target school
+        let targetSettings = {
+          regionName: 'الإدارة العامة للتعليم بمنطقة نجران',
+          schoolName: 'مدرسة المغيرة بن شعبة المتوسطة والثانوية',
+          principalName: 'أ. جمال عبدالله عسيري',
+          adminName: 'أ. تركي محمد بالحارث',
+          deputyName: 'أ. فهد العتيبي',
+          recoveryEmail: '',
+          deputyPin: '1111',
+          adminPin: '2222'
+        };
+
+        const result = await fetchSchoolStateFromCloud(code);
+        const cloudState = result.data;
+
+        if (cloudState) {
+          if (cloudState.settings) targetSettings = { ...targetSettings, ...cloudState.settings };
+          settings = targetSettings;
+          if (Array.isArray(cloudState.records)) records = cloudState.records;
+          if (Array.isArray(cloudState.studentsDB)) studentsDB = cloudState.studentsDB;
+          if (cloudState.excelLinkInfo) excelLinkInfo = cloudState.excelLinkInfo;
+        } else {
+          settings = targetSettings;
+        }
+
+        const expectedPin = normalizeDigits(
+          selectedLoginRole === 'deputy' ? settings.deputyPin : settings.adminPin
+        );
+
+        if (pinInput !== expectedPin) {
+          if (result.source === 'none') {
+            showToast(`لم يتم العثور على بيانات سحابية لرمز المدرسة (${code})، تأكد من حفظ الإعدادات من جهاز الوكيل أولاً أو استخدم الرمز الافتراضي!`);
+          } else {
+            showToast('رمز الدخول السري (PIN) غير صحيح لهذه الصلاحية!');
+          }
+          return;
+        }
+
+        const resolvedName = userNameInput || (selectedLoginRole === 'deputy' ? settings.deputyName : settings.adminName);
+        initializeSchoolWorkspace(code, selectedLoginRole, resolvedName);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = origBtnHtml;
+        }
+      }
     }
 
     async function initializeSchoolWorkspace(code, role, userName) {
@@ -2773,7 +2880,8 @@
       };
       sessionStorage.setItem('school_perm_session', JSON.stringify(currentSession));
 
-      const cloudState = await fetchSchoolStateFromCloud(code);
+      const result = await fetchSchoolStateFromCloud(code);
+      const cloudState = result.data;
       if (cloudState) {
         if (cloudState.settings) settings = { ...settings, ...cloudState.settings };
         if (Array.isArray(cloudState.records)) records = cloudState.records;
@@ -2814,7 +2922,7 @@
     }
 
     async function recoverPinsByEmail() {
-      const code = document.getElementById('login-school-code').value.trim().toUpperCase() || 'NAJRAN-101';
+      const code = normalizeDigits(document.getElementById('login-school-code').value).toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'NAJRAN-101';
       const emailInput = document.getElementById('recovery-email-input').value.trim().toLowerCase();
       const resEl = document.getElementById('recovery-result');
 
@@ -2823,7 +2931,8 @@
         return;
       }
 
-      const cloudState = await fetchSchoolStateFromCloud(code);
+      const result = await fetchSchoolStateFromCloud(code);
+      const cloudState = result.data;
       const targetSettings = (cloudState && cloudState.settings) ? cloudState.settings : settings;
       const savedEmail = (targetSettings.recoveryEmail || '').trim().toLowerCase();
 
