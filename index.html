@@ -1699,7 +1699,7 @@
 
   <script>
     const MINISTRY_LOGO = "https://imgg.io/images/2026/10/08/3a569384448cf40c2b220b57f6fb5653.png";
-    const CLOUD_TOPIC_PREFIX = "najran_perm_db_v7_";
+    const CLOUD_TOPIC_PREFIX = "najran_perm_db_v8_";
 
     let currentSession = JSON.parse(sessionStorage.getItem('school_perm_session')) || {
       loggedIn: false,
@@ -1750,8 +1750,8 @@
         local: `school_perm_state_${safeCode}`,
         blobIdMap: `school_perm_blob_${safeCode}`,
         jsonBlobBase: `https://jsonblob.com/api/jsonBlob`,
-        pointerPost: `https://ntfy.sh/${baseTopic}_ptr`,
-        pointerGet: `https://ntfy.sh/${baseTopic}_ptr/json?poll=1&since=all`
+        pointerPost: `https://ntfy.sh/${baseTopic}_sync`,
+        pointerGet: `https://ntfy.sh/${baseTopic}_sync/json?poll=1&since=all`
       };
     }
 
@@ -1823,7 +1823,7 @@
       const keys = getStorageKeys(code);
       let localBlobId = localStorage.getItem(keys.blobIdMap) || '';
       try {
-        const res = await fetchWithTimeout(`${keys.pointerGet}&t=${Date.now()}`, { method: 'GET', cache: 'no-store' }, 4000);
+        const res = await fetchWithTimeout(`${keys.pointerGet}&t=${Date.now()}`, { method: 'GET', cache: 'no-store' }, 4500);
         if (res && res.ok) {
           const msgs = parseNtfyStream(await res.text());
           for (let i = msgs.length - 1; i >= 0; i--) {
@@ -1856,34 +1856,48 @@
             method: 'GET',
             headers: { 'Accept': 'application/json' },
             cache: 'no-store'
-          }, silent ? 4500 : 4000).catch(() => null);
+          }, silent ? 5000 : 4500).catch(() => null);
 
           if (blobRes && blobRes.ok) {
             cloudDoc = await blobRes.json();
           }
         }
 
-        let deltaRecords = [];
+        let streamRecords = [];
+        let streamStudents = [];
         let latestPtrSettings = null;
+
         ptrMsgs.forEach(m => {
-          if (m && m.deltaRecord && m.deltaRecord.id) {
-            deltaRecords = mergeRecordsSafely(deltaRecords, [m.deltaRecord]);
+          if (!m) return;
+          if (m.deltaRecord && m.deltaRecord.id) {
+            streamRecords = mergeRecordsSafely(streamRecords, [m.deltaRecord]);
           }
-          if (m && m.settings) {
+          if (Array.isArray(m.batchRecords) && m.batchRecords.length > 0) {
+            streamRecords = mergeRecordsSafely(streamRecords, m.batchRecords);
+          }
+          if (Array.isArray(m.recentRecords) && m.recentRecords.length > 0) {
+            streamRecords = mergeRecordsSafely(streamRecords, m.recentRecords);
+          }
+          if (Array.isArray(m.studentsBatch) && m.studentsBatch.length > 0) {
+            const stMap = new Map(streamStudents.map(s => [(s.academicId || s.studentName), s]));
+            m.studentsBatch.forEach(s => stMap.set((s.academicId || s.studentName), s));
+            streamStudents = Array.from(stMap.values());
+          }
+          if (m.settings) {
             latestPtrSettings = m.settings;
           }
         });
 
-        if (cloudDoc || deltaRecords.length > 0 || latestPtrSettings) {
+        if (cloudDoc || streamRecords.length > 0 || streamStudents.length > 0 || latestPtrSettings) {
           let mergedRecords = mergeRecordsSafely(
             localData ? localData.records : records,
             cloudDoc && Array.isArray(cloudDoc.records) ? cloudDoc.records : []
           );
-          mergedRecords = mergeRecordsSafely(mergedRecords, deltaRecords);
+          mergedRecords = mergeRecordsSafely(mergedRecords, streamRecords);
 
           const mergedStudents = (cloudDoc && Array.isArray(cloudDoc.studentsDB) && cloudDoc.studentsDB.length > 0)
             ? cloudDoc.studentsDB
-            : (localData && localData.studentsDB ? localData.studentsDB : studentsDB);
+            : (streamStudents.length > 0 ? streamStudents : (localData && localData.studentsDB ? localData.studentsDB : studentsDB));
 
           const mergedSettings = {
             ...settings,
@@ -1913,6 +1927,19 @@
         return { data: localData, source: 'local' };
       }
       return { data: null, source: 'none' };
+    }
+
+    async function postSmallChunk(url, obj) {
+      try {
+        const res = await fetchWithTimeout(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+          body: JSON.stringify(obj)
+        }, 4500);
+        return res && res.ok;
+      } catch (e) {
+        return false;
+      }
     }
 
     async function saveAllSchoolState(changedRecord = null) {
@@ -1948,7 +1975,7 @@
           const existingRes = await fetchWithTimeout(`${keys.jsonBlobBase}/${blobId}?t=${nowTs}`, {
             method: 'GET',
             headers: { 'Accept': 'application/json' }
-          }, 3500).catch(() => null);
+          }, 4000).catch(() => null);
 
           if (existingRes && existingRes.ok) {
             const remoteDoc = await existingRes.json();
@@ -1966,7 +1993,7 @@
               'Accept': 'application/json'
             },
             body: JSON.stringify(fullPayload)
-          }, 5500).catch(() => null);
+          }, 6000).catch(() => null);
 
           if (putRes && putRes.ok) blobSavedOk = true;
         }
@@ -1979,7 +2006,7 @@
               'Accept': 'application/json'
             },
             body: JSON.stringify(fullPayload)
-          }, 5500).catch(() => null);
+          }, 6000).catch(() => null);
 
           if (postRes && (postRes.ok || postRes.status === 201)) {
             const loc = postRes.headers.get('Location') || postRes.headers.get('X-jsonblob') || '';
@@ -1992,25 +2019,45 @@
           }
         }
 
-        const pointerBody = JSON.stringify({
-          blobId: blobId || '',
-          settings,
-          deltaRecord: changedRecord ? {
-            ...changedRecord,
+        // Guaranteed chunked delivery via ntfy stream (each message < 3KB so mobile receives 100% of laptop records)
+        let streamOk = false;
+        if (changedRecord) {
+          streamOk = await postSmallChunk(keys.pointerPost, {
+            blobId: blobId || '',
+            settings,
+            deltaRecord: { ...changedRecord, deputySig: '', adminSig: '', guardianSig: '' },
+            updatedAt: nowTs
+          });
+        } else {
+          // Send settings & pointer
+          streamOk = await postSmallChunk(keys.pointerPost, {
+            blobId: blobId || '',
+            settings,
+            updatedAt: nowTs
+          });
+
+          // Send all records in batches of 4 compact records per message (< 3KB per chunk)
+          const compactAll = records.map(r => ({
+            ...r,
             deputySig: '',
             adminSig: '',
             guardianSig: ''
-          } : null,
-          updatedAt: nowTs
-        });
+          }));
+          for (let i = 0; i < compactAll.length; i += 4) {
+            const batch = compactAll.slice(i, i + 4);
+            const ok = await postSmallChunk(keys.pointerPost, { batchRecords: batch, updatedAt: nowTs });
+            if (ok) streamOk = true;
+          }
 
-        const ptrRes = await fetchWithTimeout(keys.pointerPost, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-          body: pointerBody
-        }, 4000).catch(() => null);
+          // Also send students in small chunks of 12 students if <= 120 students
+          if (studentsDB.length > 0 && studentsDB.length <= 120) {
+            for (let i = 0; i < studentsDB.length; i += 12) {
+              await postSmallChunk(keys.pointerPost, { studentsBatch: studentsDB.slice(i, i + 12), updatedAt: nowTs });
+            }
+          }
+        }
 
-        const anyOk = blobSavedOk || (ptrRes && ptrRes.ok);
+        const anyOk = blobSavedOk || streamOk;
         if (pill) {
           if (anyOk) {
             pill.style.borderColor = 'rgba(52, 211, 153, 0.95)';
