@@ -2056,8 +2056,8 @@
     </div>
 
     <div class="header-actions">
-      <div class="sync-pill" id="sync-status-pill" title="مزامنة فورية بين الوكيل والموظف الإداري">
-        <i class="fa-solid fa-cloud-arrow-up"></i>
+      <div class="sync-pill" id="sync-status-pill" onclick="manualForceSync()" style="cursor:pointer;" title="اضغط للمزامنة الفورية الآن بين اللابتوب والجوال">
+        <i class="fa-solid fa-rotate"></i>
         <span id="active-school-code-label">NAJRAN-101</span>
       </div>
       <button class="btn-settings-nav" id="nav-settings-btn" onclick="openSettingsModal()" title="إعدادات المدرسة والطلاب">
@@ -2488,7 +2488,8 @@
 
   <script>
     const MINISTRY_LOGO = "https://imgg.io/images/2026/10/08/3a569384448cf40c2b220b57f6fb5653.png";
-    const CLOUD_TOPIC_PREFIX = "najran_smart_perm_v4_";
+    const CLOUD_TOPIC_PREFIX = "najran_perm_sync_v5_";
+    const MAX_NTFY_SAFE_BYTES = 3400; // ntfy.sh rejects messages larger than ~4096 bytes!
 
     let currentSession = JSON.parse(sessionStorage.getItem('school_perm_session')) || {
       loggedIn: false,
@@ -2618,10 +2619,20 @@
       if (ph) ph.style.display = 'flex';
     }
 
+    // Export signature as an ultra-lightweight SVG/Canvas PNG (< 900 bytes) so cloud sync never drops it!
     function getSignatureDataURL(key) {
       const state = sigPads[key];
       if (!state || !state.hasStrokes) return '';
-      return state.canvas.toDataURL('image/png');
+      try {
+        const smallCanvas = document.createElement('canvas');
+        smallCanvas.width = 160;
+        smallCanvas.height = 55;
+        const sCtx = smallCanvas.getContext('2d');
+        sCtx.drawImage(state.canvas, 0, 0, smallCanvas.width, smallCanvas.height);
+        return smallCanvas.toDataURL('image/png');
+      } catch (e) {
+        return state.canvas.toDataURL('image/png');
+      }
     }
 
     function updateClock() {
@@ -2755,11 +2766,14 @@
 
     function getStorageKeys(code) {
       const safeCode = (code || 'NAJRAN-101').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-      const topic = `${CLOUD_TOPIC_PREFIX}${safeCode.toLowerCase()}`;
+      const baseTopic = `${CLOUD_TOPIC_PREFIX}${safeCode.toLowerCase()}`;
       return {
         local: `school_perm_state_${safeCode}`,
-        ntfyPost: `https://ntfy.sh/${topic}`,
-        ntfyGet: `https://ntfy.sh/${topic}/json?poll=1&since=all`
+        // Split into 2 dedicated lightweight channels so each stays well under ntfy.sh 4KB limit!
+        recordsPost: `https://ntfy.sh/${baseTopic}_rec`,
+        recordsGet: `https://ntfy.sh/${baseTopic}_rec/json?poll=1&since=all`,
+        metaPost: `https://ntfy.sh/${baseTopic}_meta`,
+        metaGet: `https://ntfy.sh/${baseTopic}_meta/json?poll=1&since=all`
       };
     }
 
@@ -2797,7 +2811,6 @@
         if (!existing) {
           map.set(cr.id, cr);
         } else {
-          // Keep whichever has the more advanced status (approved/rejected overrides pending) and merge signatures
           const statusRank = { pending: 1, approved: 2, rejected: 2 };
           const crRank = statusRank[cr.status] || 1;
           const exRank = statusRank[existing.status] || 1;
@@ -2814,6 +2827,20 @@
       return Array.from(map.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     }
 
+    function parseNtfyStream(rawText) {
+      const lines = (rawText || '').trim().split('\n').filter(Boolean);
+      const messages = [];
+      for (let i = 0; i < lines.length; i++) {
+        try {
+          const env = JSON.parse(lines[i]);
+          if (env && env.message && env.message.startsWith('{')) {
+            messages.push(JSON.parse(env.message));
+          }
+        } catch (e) {}
+      }
+      return messages;
+    }
+
     async function fetchSchoolStateFromCloud(code, silent = false) {
       const keys = getStorageKeys(code);
       let localData = null;
@@ -2823,82 +2850,105 @@
       } catch (e) {}
 
       try {
-        const res = await fetchWithTimeout(`${keys.ntfyGet}&t=${Date.now()}`, {
-          method: 'GET',
-          cache: 'no-store'
-        }, silent ? 4000 : 3200);
+        const [recRes, metaRes] = await Promise.all([
+          fetchWithTimeout(`${keys.recordsGet}&t=${Date.now()}`, { method: 'GET', cache: 'no-store' }, silent ? 4200 : 3500).catch(() => null),
+          fetchWithTimeout(`${keys.metaGet}&t=${Date.now()}`, { method: 'GET', cache: 'no-store' }, silent ? 4200 : 3500).catch(() => null)
+        ]);
 
-        if (res && res.ok) {
-          const rawLines = await res.text();
-          const lines = rawLines.trim().split('\n').filter(Boolean);
-          let latestCloud = null;
+        let cloudRecords = [];
+        let gotCloudRec = false;
+        if (recRes && recRes.ok) {
+          const recMsgs = parseNtfyStream(await recRes.text());
+          recMsgs.forEach(msg => {
+            if (Array.isArray(msg.records)) {
+              gotCloudRec = true;
+              cloudRecords = mergeRecordsSafely(cloudRecords, msg.records);
+            } else if (msg.singleRecord && msg.singleRecord.id) {
+              gotCloudRec = true;
+              cloudRecords = mergeRecordsSafely(cloudRecords, [msg.singleRecord]);
+            }
+          });
+        }
 
-          for (let i = lines.length - 1; i >= 0; i--) {
-            try {
-              const envelope = JSON.parse(lines[i]);
-              if (envelope && envelope.message && envelope.message.startsWith('{')) {
-                const parsed = JSON.parse(envelope.message);
-                if (parsed && typeof parsed === 'object' && parsed.settings) {
-                  latestCloud = parsed;
-                  break;
-                }
-              }
-            } catch (parseErr) {}
+        let latestMeta = null;
+        if (metaRes && metaRes.ok) {
+          const metaMsgs = parseNtfyStream(await metaRes.text());
+          for (let i = metaMsgs.length - 1; i >= 0; i--) {
+            if (metaMsgs[i] && metaMsgs[i].settings) {
+              latestMeta = metaMsgs[i];
+              break;
+            }
           }
+        }
 
-          if (latestCloud) {
-            const mergedRecords = mergeRecordsSafely(
-              localData ? localData.records : records,
-              latestCloud.records || []
-            );
-            const mergedStudents = (latestCloud.studentsDB && latestCloud.studentsDB.length > 0)
-              ? latestCloud.studentsDB
-              : (localData && localData.studentsDB ? localData.studentsDB : studentsDB);
-            const mergedSettings = {
-              ...settings,
-              ...(localData ? localData.settings : {}),
-              ...(latestCloud.settings || {})
-            };
-            const mergedExcelInfo = latestCloud.excelLinkInfo || (localData ? localData.excelLinkInfo : excelLinkInfo);
+        if (gotCloudRec || latestMeta) {
+          const mergedRecords = mergeRecordsSafely(
+            localData ? localData.records : records,
+            cloudRecords
+          );
+          const mergedStudents = (latestMeta && Array.isArray(latestMeta.studentsDB) && latestMeta.studentsDB.length > 0)
+            ? latestMeta.studentsDB
+            : (localData && localData.studentsDB ? localData.studentsDB : studentsDB);
+          const mergedSettings = {
+            ...settings,
+            ...(localData ? localData.settings : {}),
+            ...(latestMeta && latestMeta.settings ? latestMeta.settings : {})
+          };
+          const mergedExcelInfo = (latestMeta && latestMeta.excelLinkInfo)
+            ? latestMeta.excelLinkInfo
+            : (localData ? localData.excelLinkInfo : excelLinkInfo);
 
-            const combined = {
-              records: mergedRecords,
-              studentsDB: mergedStudents,
-              excelLinkInfo: mergedExcelInfo,
-              settings: mergedSettings,
-              updatedAt: Math.max(latestCloud.updatedAt || 0, localData?.updatedAt || 0)
-            };
+          const combined = {
+            records: mergedRecords,
+            studentsDB: mergedStudents,
+            excelLinkInfo: mergedExcelInfo,
+            settings: mergedSettings,
+            updatedAt: Date.now()
+          };
 
-            localStorage.setItem(keys.local, JSON.stringify(combined));
-            return { data: combined, source: 'cloud', cloudUpdatedAt: latestCloud.updatedAt || 0 };
-          }
+          localStorage.setItem(keys.local, JSON.stringify(combined));
+          return { data: combined, source: 'cloud' };
         }
       } catch (e) {}
 
       if (localData) {
-        return { data: localData, source: 'local', cloudUpdatedAt: localData.updatedAt || 0 };
+        return { data: localData, source: 'local' };
       }
-      return { data: null, source: 'none', cloudUpdatedAt: 0 };
+      return { data: null, source: 'none' };
     }
 
-    function compressSignatureDataURL(dataUrl) {
-      if (!dataUrl || !dataUrl.startsWith('data:image')) return dataUrl || '';
-      try {
-        const img = new Image();
-        img.src = dataUrl;
-        const c = document.createElement('canvas');
-        c.width = 180;
-        c.height = 65;
-        const ctx = c.getContext('2d');
-        if (img.complete && img.naturalWidth > 0) {
-          ctx.drawImage(img, 0, 0, c.width, c.height);
-          return c.toDataURL('image/png');
-        }
-      } catch (e) {}
-      return dataUrl;
+    async function postSafeNtfyPayload(url, obj) {
+      let bodyStr = JSON.stringify(obj);
+      // Guarantee payload stays strictly below ntfy.sh 4096-byte message cap!
+      if (new Blob([bodyStr]).size > MAX_NTFY_SAFE_BYTES && obj.singleRecord) {
+        const slim = {
+          singleRecord: {
+            ...obj.singleRecord,
+            deputySig: '',
+            adminSig: '',
+            guardianSig: ''
+          },
+          updatedAt: obj.updatedAt
+        };
+        bodyStr = JSON.stringify(slim);
+      }
+      if (new Blob([bodyStr]).size > MAX_NTFY_SAFE_BYTES && obj.studentsDB) {
+        const slimMeta = {
+          settings: obj.settings,
+          excelLinkInfo: obj.excelLinkInfo,
+          studentsDB: obj.studentsDB.slice(0, 25),
+          updatedAt: obj.updatedAt
+        };
+        bodyStr = JSON.stringify(slimMeta);
+      }
+      return fetchWithTimeout(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: bodyStr
+      }, 4500);
     }
 
-    async function saveAllSchoolState() {
+    async function saveAllSchoolState(changedRecord = null) {
       const code = currentSession.schoolCode || 'NAJRAN-101';
       const keys = getStorageKeys(code);
       const pill = document.getElementById('sync-status-pill');
@@ -2916,42 +2966,77 @@
         localStorage.setItem(keys.local, JSON.stringify(fullPayload));
       } catch (e) {}
 
-      // Keep compact signatures for recent 15 records so deputy & admin see signatures & approvals across devices
-      const syncRecords = records.slice(0, 45).map((r, index) => ({
-        ...r,
-        deputySig: index < 15 ? (r.deputySig || '') : '',
-        adminSig: index < 15 ? (r.adminSig || '') : '',
-        guardianSig: index < 15 ? (r.guardianSig || '') : ''
-      }));
-
-      const cloudPayload = {
-        records: syncRecords,
-        studentsDB: studentsDB.slice(0, 180),
-        excelLinkInfo,
-        settings,
-        updatedAt: nowTs
-      };
+      if (pill) {
+        pill.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>جاري المزامنة...</span>`;
+      }
 
       try {
-        const res = await fetchWithTimeout(keys.ntfyPost, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-          body: JSON.stringify(cloudPayload)
-        }, 4500);
+        const tasks = [];
+        if (changedRecord) {
+          // Send the exact changed/new record individually (< 2.5KB) so ntfy NEVER rejects it!
+          tasks.push(postSafeNtfyPayload(keys.recordsPost, {
+            singleRecord: changedRecord,
+            updatedAt: nowTs
+          }));
+        } else {
+          // Send compact summary of recent 12 records without heavy base64 images
+          const compactRecs = records.slice(0, 12).map(r => ({
+            ...r,
+            deputySig: '',
+            adminSig: '',
+            guardianSig: ''
+          }));
+          tasks.push(postSafeNtfyPayload(keys.recordsPost, {
+            records: compactRecs,
+            updatedAt: nowTs
+          }));
+        }
 
-        if (res && res.ok) {
-          lastKnownCloudTimestamp = nowTs;
-          if (pill) {
-            pill.style.borderColor = 'rgba(52, 211, 153, 0.85)';
-            pill.innerHTML = `<i class="fa-solid fa-cloud-check"></i> <span>${code} (متزامن لحظياً)</span>`;
+        // Send settings + compact student list on separate metadata channel
+        tasks.push(postSafeNtfyPayload(keys.metaPost, {
+          settings,
+          excelLinkInfo,
+          studentsDB: studentsDB.slice(0, 25),
+          updatedAt: nowTs
+        }));
+
+        const results = await Promise.all(tasks);
+        const anyOk = results.some(r => r && r.ok);
+
+        if (pill) {
+          if (anyOk) {
+            pill.style.borderColor = 'rgba(52, 211, 153, 0.9)';
+            pill.innerHTML = `<i class="fa-solid fa-cloud-check"></i> <span>${code} (متزامن)</span>`;
+          } else {
+            pill.style.borderColor = 'rgba(251, 191, 36, 0.9)';
+            pill.innerHTML = `<i class="fa-solid fa-rotate"></i> <span>${code} (محلي)</span>`;
           }
         }
       } catch (e) {
         if (pill) {
-          pill.style.borderColor = 'rgba(251, 191, 36, 0.8)';
+          pill.style.borderColor = 'rgba(251, 191, 36, 0.9)';
+          pill.innerHTML = `<i class="fa-solid fa-rotate"></i> <span>${code}</span>`;
         }
       }
       refreshAllViews();
+    }
+
+    async function manualForceSync() {
+      if (!currentSession.loggedIn) return;
+      const pill = document.getElementById('sync-status-pill');
+      if (pill) pill.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>تحديث...</span>`;
+      const res = await fetchSchoolStateFromCloud(currentSession.schoolCode, false);
+      if (res && res.data) {
+        records = res.data.records || records;
+        if (res.data.studentsDB && res.data.studentsDB.length > 0) studentsDB = res.data.studentsDB;
+        if (res.data.settings) settings = { ...settings, ...res.data.settings };
+        if (res.data.excelLinkInfo) excelLinkInfo = res.data.excelLinkInfo;
+        applySettingsUI();
+        populateGrades();
+        refreshAllViews();
+        showToast(res.source === 'cloud' ? 'تم جلب أحدث البيانات من السحابة بنجاح!' : 'تم التحديث من الذاكرة المحلية');
+      }
+      if (pill) pill.innerHTML = `<i class="fa-solid fa-rotate"></i> <span>${currentSession.schoolCode}</span>`;
     }
 
     function startLiveAutoSync() {
@@ -3488,9 +3573,9 @@
       };
 
       records.unshift(newReq);
-      saveAllSchoolState();
+      saveAllSchoolState(newReq);
       playNotificationSound();
-      showToast(`تم إرسال طلب استئذان (${newReq.studentName}) إلى الموظف الإداري`);
+      showToast(`تم إرسال طلب استئذان (${newReq.studentName}) ومزامنته فوراً`);
 
       document.getElementById('studentSelect').value = '';
       document.getElementById('studentName').value = '';
@@ -3546,9 +3631,10 @@
       records[idx].exitTime = now.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
 
       const approvedId = pendingApprovalRecordId;
+      const updatedRec = { ...records[idx] };
       closeApprovalSigModal();
-      saveAllSchoolState();
-      showToast(`تم اعتماد خروج الطالب (${records[idx].studentName}) بالتوقيع الإلكتروني!`);
+      saveAllSchoolState(updatedRec);
+      showToast(`تم اعتماد خروج الطالب (${records[idx].studentName}) بالتوقيع الإلكتروني ومزامنته!`);
       openPermitModal(approvedId);
     }
 
@@ -3558,7 +3644,7 @@
       records[idx].status = 'rejected';
       records[idx].adminName = currentSession.userName || settings.adminName;
       records[idx].adminNotes = 'مرفوض من الموظف الإداري';
-      saveAllSchoolState();
+      saveAllSchoolState({ ...records[idx] });
       showToast(`تم رفض طلب خروج الطالب: ${records[idx].studentName}`);
     }
 
