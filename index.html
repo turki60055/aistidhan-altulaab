@@ -529,16 +529,16 @@
     <!-- نافذة معاينة تصريح الخروج المدمج (Modal) -->
     <!-- ========================================================= -->
     <div id="permit-modal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto no-print">
-        <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden my-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden my-4">
             <div class="bg-slate-800 text-white px-5 py-3 flex items-center justify-between">
                 <h3 class="text-sm sm:text-base font-black flex items-center gap-2">
                     <i class="fa-solid fa-print text-blue-400"></i>
-                    <span>معاينة تصريح الخروج الرسمي (حجم مدمج مضبوط)</span>
+                    <span>معاينة تصريح الخروج الرسمي بالبرواز وشعار الوزارة</span>
                 </h3>
                 <button onclick="closePermitModal()" class="text-slate-300 hover:text-white text-xl leading-none">&times;</button>
             </div>
 
-            <div id="permit-preview-box" class="p-4 bg-slate-100">
+            <div id="permit-preview-box" class="p-4 sm:p-5 bg-slate-100">
                 <!-- محتوى التصريح المدمج يُحقن هنا -->
             </div>
 
@@ -549,6 +549,35 @@
                 <button onclick="triggerPermitPrint()" class="px-5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-black shadow flex items-center gap-2">
                     <i class="fa-solid fa-print"></i>
                     <span>طباعة التصريح الآن</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- نافذة معاينة تقرير الإحصائيات المفصل قبل الطباعة (Modal) -->
+    <!-- ========================================================= -->
+    <div id="report-modal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto no-print">
+        <div class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl overflow-hidden my-4">
+            <div class="bg-slate-900 text-white px-5 py-3 flex items-center justify-between">
+                <h3 class="text-sm sm:text-base font-black flex items-center gap-2">
+                    <i class="fa-solid fa-file-invoice text-emerald-400"></i>
+                    <span>معاينة تقرير الإحصائيات المفصل الرسمي (A4)</span>
+                </h3>
+                <button onclick="closeReportModal()" class="text-slate-300 hover:text-white text-xl leading-none">&times;</button>
+            </div>
+
+            <div id="report-preview-box" class="p-4 sm:p-6 bg-slate-100 max-h-[76vh] overflow-y-auto">
+                <!-- محتوى التقرير الرسمي بالبرواز والترويسة يُحقن هنا -->
+            </div>
+
+            <div class="bg-white border-t border-slate-200 px-5 py-3 flex items-center justify-end gap-2.5">
+                <button onclick="closeReportModal()" class="px-4 py-2 rounded-xl border-2 border-slate-300 text-slate-700 text-sm font-extrabold hover:bg-slate-50">
+                    إغلاق
+                </button>
+                <button onclick="triggerReportPrint()" class="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-black shadow flex items-center gap-2">
+                    <i class="fa-solid fa-print"></i>
+                    <span>طباعة التقرير الرسمي الآن</span>
                 </button>
             </div>
         </div>
@@ -693,7 +722,7 @@
             { studentName: 'محمد سالم علي آل الحارث', academicId: '4470103', grade: 'الأول الثانوي', classSection: '2', guardianName: 'سالم علي آل الحارث', guardianPhone: '0554433221' },
             { studentName: 'عبدالله سعيد حسن القحطاني', academicId: '4470201', grade: 'الثاني الثانوي', classSection: '1', guardianName: 'سعيد حسن القحطاني', guardianPhone: '0561122334' },
             { studentName: 'خالد فهد عبدالرحمن اليامي', academicId: '4470301', grade: 'الثالث الثانوي', classSection: '1', guardianName: 'فهد عبدالرحمن اليامي', guardianPhone: '0548877665' },
-            { studentName: 'راكان بندر محمد الوادعي', academicId: '4470401', grade: 'الثالث المتوسط', classSection: 'أ', guardianName: 'بندر محمد الوادعي', guardianPhone: '0532211445' }
+            { studentName: 'راكان بندر محمد الوادعي', academicId: '4470401', grade: 'الثالث المتوسط', classSection: '3', guardianName: 'بندر محمد الوادعي', guardianPhone: '0532211445' }
         ];
 
         function getTodayISO() {
@@ -703,6 +732,61 @@
 
         function getTimeNow() {
             return new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function updateClock() {
+            const clockEl = document.getElementById('live-clock');
+            if (clockEl) {
+                clockEl.textContent = new Date().toLocaleTimeString('ar-SA', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit'
+                });
+            }
+        }
+
+        function switchTab(tab) {
+            const tabs = ['deputy', 'admin', 'reports'];
+            tabs.forEach(t => {
+                const view = document.getElementById(`view-${t}`);
+                const btn = document.getElementById(`tab-btn-${t}`);
+                if (view) view.classList.toggle('hidden', t !== tab);
+                if (btn) {
+                    if (t === tab) {
+                        btn.classList.add('bg-blue-600', 'text-white', 'shadow');
+                        btn.classList.remove('text-slate-300', 'hover:text-white', 'hover:bg-slate-700/70');
+                    } else {
+                        btn.classList.remove('bg-blue-600', 'text-white', 'shadow');
+                        btn.classList.add('text-slate-300', 'hover:text-white', 'hover:bg-slate-700/70');
+                    }
+                }
+            });
+            refreshAllViews();
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const styles = {
+                success: 'bg-emerald-900 border-emerald-400 text-white',
+                warning: 'bg-amber-900 border-amber-400 text-white',
+                error: 'bg-rose-900 border-rose-400 text-white',
+                info: 'bg-slate-900 border-blue-400 text-white'
+            };
+            const icons = {
+                success: 'fa-circle-check text-emerald-400',
+                warning: 'fa-triangle-exclamation text-amber-400',
+                error: 'fa-circle-xmark text-rose-400',
+                info: 'fa-bell text-blue-400'
+            };
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto border-r-4 rounded-xl px-4 py-3 shadow-xl text-xs sm:text-sm font-extrabold flex items-center gap-2.5 transition-all ${styles[type] || styles.info}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-base"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
         }
 
         // تحميل البيانات عند التشغيل
@@ -773,330 +857,253 @@
             refreshAllViews();
         }
 
-        function updateClock() {
-            document.getElementById('live-clock').textContent = new Date().toLocaleTimeString('ar-SA', {
-                hour: '2-digit', minute: '2-digit', second: '2-digit'
-            });
-        }
-
-        function showToast(msg, type = 'info') {
-            const container = document.getElementById('toast-container');
-            const el = document.createElement('div');
-            const borderColors = {
-                success: 'border-emerald-400',
-                warning: 'border-amber-400',
-                error: 'border-rose-400',
-                info: 'border-blue-400'
-            };
-            el.className = `pointer-events-auto bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border-r-4 ${borderColors[type] || 'border-blue-400'} flex items-center gap-2.5 text-xs sm:text-sm font-extrabold`;
-            el.innerHTML = `<i class="fa-solid fa-bell text-blue-400"></i><span>${msg}</span>`;
-            container.appendChild(el);
-            setTimeout(() => el.remove(), 3800);
-        }
-
-        function switchTab(tab) {
-            ['deputy', 'admin', 'reports'].forEach(t => {
-                document.getElementById(`view-${t}`).classList.add('hidden');
-                const btn = document.getElementById(`tab-btn-${t}`);
-                btn.classList.remove('bg-blue-600', 'bg-emerald-600', 'bg-indigo-600', 'text-white', 'shadow');
-                btn.classList.add('text-slate-300', 'hover:text-white', 'hover:bg-slate-700/70');
-            });
-
-            document.getElementById(`view-${tab}`).classList.remove('hidden');
-            const activeBtn = document.getElementById(`tab-btn-${tab}`);
-            activeBtn.classList.remove('text-slate-300', 'hover:text-white', 'hover:bg-slate-700/70');
-            activeBtn.classList.add('text-white', 'shadow');
-            if (tab === 'deputy') activeBtn.classList.add('bg-blue-600');
-            if (tab === 'admin') activeBtn.classList.add('bg-emerald-600');
-            if (tab === 'reports') activeBtn.classList.add('bg-indigo-600');
-
-            refreshAllViews();
-        }
-
         /* =========================================================
-           التصفية المتدرجة (الصف -> الفصل -> الطالب)
+           التصفية المتدرجة للصفوف والفصول والطلاب
            ========================================================= */
+        function normalizeArabicText(str) {
+            return String(str || '')
+                .trim()
+                .replace(/\s+/g, ' ')
+                .replace(/[أإآ]/g, 'ا')
+                .replace(/ى/g, 'ي')
+                .replace(/ة/g, 'ه');
+        }
+
         function populateGrades() {
             const gradeSelect = document.getElementById('select-grade');
-            const current = gradeSelect.value;
-            const defaultGrades = [
+            if (!gradeSelect) return;
+            const currentVal = gradeSelect.value;
+
+            const baseGrades = [
+                'رياض الأطفال',
+                'المستوى الأول (رياض أطفال)',
+                'المستوى الثاني (رياض أطفال)',
+                'المستوى الثالث (رياض أطفال)',
+                'التمهيدي',
                 'الأول الابتدائي', 'الثاني الابتدائي', 'الثالث الابتدائي',
                 'الرابع الابتدائي', 'الخامس الابتدائي', 'السادس الابتدائي',
                 'الأول المتوسط', 'الثاني المتوسط', 'الثالث المتوسط',
                 'الأول الثانوي', 'الثاني الثانوي', 'الثالث الثانوي'
             ];
-            const importedGrades = [...new Set(studentsDB.map(s => s.grade).filter(Boolean))];
-            const merged = [...new Set([...importedGrades, ...defaultGrades])];
+
+            const importedGrades = [...new Set(studentsDB.map(s => String(s.grade || '').trim()).filter(Boolean))];
+            const allGrades = [...new Set([...importedGrades, ...baseGrades])];
 
             gradeSelect.innerHTML = `<option value="">-- اختر الصف --</option>` +
-                merged.map(g => `<option value="${g}">${g}</option>`).join('');
-            if (current) gradeSelect.value = current;
+                allGrades.map(g => {
+                    const count = studentsDB.filter(s => normalizeArabicText(s.grade) === normalizeArabicText(g)).length;
+                    const label = count > 0 ? `${g} (${count} طالب)` : g;
+                    return `<option value="${g}">${label}</option>`;
+                }).join('');
+
+            if (currentVal && allGrades.includes(currentVal)) {
+                gradeSelect.value = currentVal;
+            }
             populateClasses();
         }
 
         function populateClasses() {
-            const grade = document.getElementById('select-grade').value;
+            const selectedGrade = document.getElementById('select-grade').value;
             const classSelect = document.getElementById('select-class');
-            const current = classSelect.value;
+            if (!classSelect) return;
+            const currentClass = classSelect.value;
 
-            const importedClasses = [...new Set(
+            const normSelectedGrade = normalizeArabicText(selectedGrade);
+            const matchingClasses = [...new Set(
                 studentsDB
-                    .filter(s => !grade || s.grade === grade)
-                    .map(s => String(s.classSection).trim())
-                    .filter(Boolean)
+                    .filter(s => !selectedGrade || normalizeArabicText(s.grade) === normSelectedGrade)
+                    .map(s => String(s.classSection || '').trim())
+                    .filter(c => c && c !== 'أ')
             )];
 
-            const classes = importedClasses.length > 0 ? importedClasses : ['1', '2', '3', '4', 'أ', 'ب', 'ج'];
-            classSelect.innerHTML = `<option value="">-- اختر الفصل --</option>` +
-                classes.map(c => `<option value="${c}">${c}</option>`).join('');
-            if (current && classes.includes(current)) classSelect.value = current;
+            const fallbackClasses = ['1', '2', '3', '4'];
+            const allClasses = matchingClasses.length > 0 ? matchingClasses : fallbackClasses;
+
+            classSelect.innerHTML = `<option value="">-- اختر الفصل / الشعبة --</option>` +
+                allClasses.map(c => {
+                    const count = studentsDB.filter(s => {
+                        const gOk = !selectedGrade || normalizeArabicText(s.grade) === normSelectedGrade;
+                        const cOk = normalizeArabicText(s.classSection) === normalizeArabicText(c);
+                        return gOk && cOk;
+                    }).length;
+                    const label = count > 0 ? `${c} (${count} طالب)` : c;
+                    return `<option value="${c}">${label}</option>`;
+                }).join('');
+
+            if (currentClass && allClasses.includes(currentClass)) {
+                classSelect.value = currentClass;
+            } else if (matchingClasses.length === 1) {
+                classSelect.value = matchingClasses[0];
+            }
+            populateStudentsDropdown();
         }
 
         function handleGradeChange() {
             populateClasses();
-            filterStudentsDropdown();
         }
 
         function handleClassChange() {
-            filterStudentsDropdown();
+            populateStudentsDropdown();
         }
 
-        function filterStudentsDropdown() {
+        function populateStudentsDropdown() {
             const grade = document.getElementById('select-grade').value;
             const cls = document.getElementById('select-class').value;
             const studentSelect = document.getElementById('select-student');
+            if (!studentSelect) return;
 
-            if (!grade || !cls) {
-                studentSelect.innerHTML = `<option value="">-- اختر الصف والفصل أولاً لعرض طلاب الفصل --</option>`;
+            if (!grade && !cls) {
+                studentSelect.innerHTML = `<option value="">-- اختر الصف والفصل أولاً لعرض طلاب الفصل (${studentsDB.length} طالب) --</option>`;
                 return;
             }
 
-            const matched = studentsDB.filter(s =>
-                String(s.grade).trim() === String(grade).trim() &&
-                String(s.classSection).trim() === String(cls).trim()
-            );
+            const normGrade = normalizeArabicText(grade);
+            const normCls = normalizeArabicText(cls);
 
-            if (matched.length === 0) {
-                studentSelect.innerHTML = `<option value="">-- لا يوجد طلاب مستوردون في هذا الفصل (يمكنك كتابة الاسم بالأسفل) --</option>`;
+            const filtered = studentsDB
+                .map((s, index) => ({ ...s, _idx: index }))
+                .filter(s => {
+                    const matchGrade = !grade || normalizeArabicText(s.grade) === normGrade;
+                    const matchClass = !cls || normalizeArabicText(s.classSection) === normCls;
+                    return matchGrade && matchClass;
+                });
+
+            if (filtered.length === 0) {
+                studentSelect.innerHTML = `<option value="">-- لا يوجد طلاب مسجلون في هذا الفصل (اكتب الاسم يدوياً بالأسفل) --</option>`;
                 return;
             }
 
-            studentSelect.innerHTML = `<option value="">-- اختر الطالب (${matched.length} طالب في الفصل) --</option>` +
-                matched.map((s, idx) => `<option value="${s.academicId || idx}">${s.studentName} — (${s.academicId || 'بدون رقم'})</option>`).join('');
+            studentSelect.innerHTML = `<option value="">-- اختر الطالب من القائمة (${filtered.length} طالب) --</option>` +
+                filtered.map(s => `<option value="${s._idx}">${s.studentName} (${s.academicId || 'بدون رقم'})</option>`).join('');
         }
 
         function handleStudentPick() {
-            const selectedVal = document.getElementById('select-student').value;
-            if (!selectedVal) return;
+            const idxVal = document.getElementById('select-student').value;
+            if (idxVal === '') return;
 
-            const grade = document.getElementById('select-grade').value;
-            const cls = document.getElementById('select-class').value;
+            const student = studentsDB[Number(idxVal)];
+            if (!student) return;
 
-            const student = studentsDB.find((s, idx) =>
-                (String(s.academicId) === selectedVal || String(idx) === selectedVal) &&
-                String(s.grade).trim() === String(grade).trim() &&
-                String(s.classSection).trim() === String(cls).trim()
-            ) || studentsDB.find((s, idx) => String(s.academicId) === selectedVal || String(idx) === selectedVal);
+            document.getElementById('input-student-name').value = student.studentName || '';
+            document.getElementById('input-academic-id').value = student.academicId || '';
+            document.getElementById('input-guardian-name').value = student.guardianName || '';
+            document.getElementById('input-guardian-phone').value = student.guardianPhone || '';
 
-            if (student) {
-                document.getElementById('input-student-name').value = student.studentName || '';
-                document.getElementById('input-academic-id').value = student.academicId || '';
-                document.getElementById('input-guardian-name').value = student.guardianName || '';
-                document.getElementById('input-guardian-phone').value = student.guardianPhone || '';
-                showToast(`تم تعبئة بيانات الطالب: ${student.studentName}`, 'success');
+            if (student.grade) {
+                document.getElementById('select-grade').value = student.grade;
+                populateClasses();
             }
+            if (student.classSection) {
+                document.getElementById('select-class').value = student.classSection;
+                populateStudentsDropdown();
+                document.getElementById('select-student').value = idxVal;
+            }
+            showToast(`تم جلب بيانات الطالب: ${student.studentName}`, 'success');
         }
 
         /* =========================================================
-           محرك تصدير واستيراد ملفات Excel (يعمل 100% دائماً)
+           استيراد وتصدير Excel (مع محرك بديل مدمج يعمل دائماً)
            ========================================================= */
-        function downloadExcelXML(filename, sheetName, headers, rows) {
-            // توليد ملف Excel XML حقيقي يفتح في Microsoft Excel مباشرة بتنسيق RTL وحدود وألوان
-            let xml = `<?xml version="1.0" encoding="UTF-8"?>
-<?mso-application progid="Excel.Sheet"?>
-<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
- xmlns:o="urn:schemas-microsoft-com:office:office"
- xmlns:x="urn:schemas-microsoft-com:office:excel"
- xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
- <Styles>
-  <Style ss:ID="Header">
-   <Font ss:FontName="Tajawal" ss:Size="12" ss:Bold="1" ss:Color="#FFFFFF"/>
-   <Interior ss:Color="#1E3A8A" ss:Pattern="Solid"/>
-   <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
-   <Borders>
-    <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/>
-    <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/>
-    <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/>
-    <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/>
-   </Borders>
-  </Style>
-  <Style ss:ID="Cell">
-   <Font ss:FontName="Tajawal" ss:Size="11"/>
-   <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
-   <Borders>
-    <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
-    <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
-    <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
-    <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
-   </Borders>
-  </Style>
- </Styles>
- <Worksheet ss:Name="${sheetName}" ss:RightToLeft="1">
-  <Table>`;
-
-            headers.forEach(() => {
-                xml += `<Column ss:Width="135"/>`;
-            });
-
-            xml += `<Row ss:Height="28">`;
-            headers.forEach(h => {
-                xml += `<Cell ss:StyleID="Header"><Data ss:Type="String">${escapeXml(h)}</Data></Cell>`;
-            });
-            xml += `</Row>`;
-
-            rows.forEach(row => {
-                xml += `<Row ss:Height="24">`;
-                row.forEach(val => {
-                    xml += `<Cell ss:StyleID="Cell"><Data ss:Type="String">${escapeXml(String(val ?? ''))}</Data></Cell>`;
-                });
-                xml += `</Row>`;
-            });
-
-            xml += `</Table></Worksheet></Workbook>`;
-
-            const blob = new Blob([xml], { type: 'application/vnd.ms-excel;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
+        function getFlexibleColumnValue(rowObj, possibleKeys) {
+            const keys = Object.keys(rowObj);
+            for (const target of possibleKeys) {
+                const normTarget = normalizeArabicText(target);
+                const foundKey = keys.find(k => normalizeArabicText(k) === normTarget || normalizeArabicText(k).includes(normTarget));
+                if (foundKey && String(rowObj[foundKey]).trim() !== '') {
+                    return String(rowObj[foundKey]).trim();
+                }
+            }
+            return '';
         }
 
-        function escapeXml(str) {
-            return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-        }
-
-        // 1. تنزيل قالب Excel لتعبئة بيانات الطلاب
         function downloadStudentExcelTemplate() {
-            const headers = ['اسم الطالب', 'الرقم الأكاديمي', 'الصف', 'الفصل', 'اسم ولي الأمر', 'جوال ولي الأمر'];
-            const sampleRows = [
+            const rows = [
+                ['اسم الطالب', 'الرقم الأكاديمي', 'الصف', 'الفصل', 'اسم ولي الأمر', 'جوال ولي الأمر'],
+                ['ليان محمد سعد القحطاني', '4470011', 'رياض الأطفال', '1', 'محمد سعد القحطاني', '0550000011'],
                 ['عبدالله محمد سعد القحطاني', '4470501', 'الأول الثانوي', '1', 'محمد سعد القحطاني', '0550000001'],
-                ['فهد خالد علي الشهراني', '4470502', 'الثاني الثانوي', '2', 'خالد علي الشهراني', '0550000002']
+                ['فهد خالد علي الشهراني', '4470502', 'الثاني الثانوي', '2', 'خالد علي الشهراني', '0550000002'],
+                ['سلمان فهد محمد العتيبي', '4470503', 'الثالث الثانوي', '3', 'فهد محمد العتيبي', '0550000003']
             ];
 
             if (typeof XLSX !== 'undefined') {
-                try {
-                    const data = sampleRows.map(r => ({
-                        'اسم الطالب': r[0],
-                        'الرقم الأكاديمي': r[1],
-                        'الصف': r[2],
-                        'الفصل': r[3],
-                        'اسم ولي الأمر': r[4],
-                        'جوال ولي الأمر': r[5]
-                    }));
-                    const ws = XLSX.utils.json_to_sheet(data);
-                    ws['!cols'] = [{ wch: 28 }, { wch: 16 }, { wch: 18 }, { wch: 10 }, { wch: 26 }, { wch: 16 }];
-                    const wb = XLSX.utils.book_new();
-                    wb.Workbook = { Views: [{ RTL: true }] };
-                    XLSX.utils.book_append_sheet(wb, ws, 'بيانات_الطلاب');
-                    XLSX.writeFile(wb, 'قالب_بيانات_الطلاب_للاستئذان.xlsx');
-                    showToast('تم تنزيل قالب Excel بنجاح!', 'success');
-                    return;
-                } catch (e) {}
+                const ws = XLSX.utils.aoa_to_sheet(rows);
+                ws['!cols'] = [{ wch: 30 }, { wch: 16 }, { wch: 22 }, { wch: 12 }, { wch: 28 }, { wch: 16 }];
+                const wb = XLSX.utils.book_new();
+                if (!wb.Workbook) wb.Workbook = {};
+                wb.Workbook.Views = [{ RTL: true }];
+                XLSX.utils.book_append_sheet(wb, ws, 'بيانات_الطلاب');
+                XLSX.writeFile(wb, 'قالب_بيانات_الطلاب_للاستئذان.xlsx');
+            } else {
+                const csv = '\uFEFF' + rows.map(r => r.map(c => `"${c}"`).join(',')).join('\n');
+                triggerFileDownload(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), 'قالب_بيانات_الطلاب_للاستئذان.csv');
             }
-
-            downloadExcelXML('قالب_بيانات_الطلاب_للاستئذان.xls', 'بيانات_الطلاب', headers, sampleRows);
-            showToast('تم تنزيل قالب Excel بنجاح!', 'success');
+            showToast('تم تنزيل قالب بيانات الطلاب بنجاح!', 'success');
         }
 
-        // 2. تصدير سجل الاستئذان المفصل إلى Excel
-        function exportRecordsToExcel() {
-            const filtered = getFilteredRecords();
-            if (filtered.length === 0) {
-                showToast('لا توجد سجلات لتصديرها حالياً', 'warning');
-                return;
-            }
-
-            const statusLabel = { approved: 'تم الخروج', pending: 'بانتظار الاعتماد', rejected: 'مرفوض' };
-            const headers = [
-                'م', 'رقم التصريح', 'التاريخ', 'الرقم الأكاديمي', 'اسم الطالب',
-                'الصف الدراسي', 'الفصل', 'سبب الاستئذان', 'الوكيل المصرّح',
-                'اسم المستلم', 'صلة القرابة', 'جوال ولي الأمر', 'وقت الطلب',
-                'وقت الخروج', 'الموظف الإداري', 'الحالة'
-            ];
-
-            const rows = filtered.map((r, i) => [
-                i + 1, r.id, r.date, r.academicId, r.studentName,
-                r.grade, r.classSection, r.reason, r.deputyName,
-                r.guardianName, r.relation, r.guardianPhone, r.requestTime,
-                r.exitTime, r.adminName || '-', statusLabel[r.status] || r.status
-            ]);
-
-            const fileNameBase = `تقرير_استئذان_الطلاب_${getTodayISO()}`;
-
-            if (typeof XLSX !== 'undefined') {
-                try {
-                    const sheetObjects = rows.map(row => {
-                        const obj = {};
-                        headers.forEach((h, idx) => obj[h] = row[idx]);
-                        return obj;
-                    });
-                    const ws = XLSX.utils.json_to_sheet(sheetObjects);
-                    const wb = XLSX.utils.book_new();
-                    wb.Workbook = { Views: [{ RTL: true }] };
-                    XLSX.utils.book_append_sheet(wb, ws, 'سجل_الاستئذان');
-                    XLSX.writeFile(wb, `${fileNameBase}.xlsx`);
-                    showToast(`تم تصدير (${filtered.length}) سجل إلى Excel بنجاح!`, 'success');
-                    return;
-                } catch (e) {}
-            }
-
-            downloadExcelXML(`${fileNameBase}.xls`, 'سجل_الاستئذان', headers, rows);
-            showToast(`تم تصدير (${filtered.length}) سجل إلى Excel بنجاح!`, 'success');
-        }
-
-        // 3. استيراد ملف Excel للطلاب
         function handleImportStudentsExcel(event) {
             const file = event.target.files[0];
             if (!file) return;
 
             const reader = new FileReader();
-            reader.onload = function(e) {
+            reader.onload = function (e) {
                 try {
-                    if (typeof XLSX !== 'undefined') {
+                    let parsed = [];
+                    if (typeof XLSX !== 'undefined' && !file.name.toLowerCase().endsWith('.csv')) {
                         const data = new Uint8Array(e.target.result);
-                        const workbook = XLSX.read(data, { type: 'array' });
-                        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                        const wb = XLSX.read(data, { type: 'array' });
+                        const sheet = wb.Sheets[wb.SheetNames[0]];
                         const jsonRows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
-
-                        const parsed = jsonRows.map(row => ({
-                            studentName: String(row['اسم الطالب'] || row['الاسم'] || '').trim(),
-                            academicId: String(row['الرقم الأكاديمي'] || row['الرقم الاكاديمي'] || '').trim(),
-                            grade: String(row['الصف'] || row['الصف الدراسي'] || '').trim(),
-                            classSection: String(row['الفصل'] || row['الشعبة'] || '').trim(),
-                            guardianName: String(row['اسم ولي الأمر'] || row['ولي الأمر'] || '').trim(),
-                            guardianPhone: String(row['جوال ولي الأمر'] || row['الجوال'] || '').trim()
-                        })).filter(s => s.studentName !== '');
-
-                        if (parsed.length === 0) {
-                            showToast('لم يتم العثور على بيانات طلاب صالحة في الملف!', 'error');
-                            return;
-                        }
-
-                        studentsDB = parsed;
-                        localStorage.setItem(STORAGE_STUDENTS, JSON.stringify(studentsDB));
-                        populateGrades();
-                        filterStudentsDropdown();
-                        applySettingsToUI();
-                        showToast(`تم استيراد (${studentsDB.length}) طالب بنجاح!`, 'success');
+                        parsed = jsonRows.map(r => ({
+                            studentName: getFlexibleColumnValue(r, ['اسم الطالب', 'الاسم الرباعي', 'الاسم', 'studentName']),
+                            academicId: getFlexibleColumnValue(r, ['الرقم الأكاديمي', 'الرقم الاكاديمي', 'رقم الهوية', 'السجل المدني', 'academicId']),
+                            grade: getFlexibleColumnValue(r, ['الصف', 'الصف الدراسي', 'المرحلة', 'grade']),
+                            classSection: getFlexibleColumnValue(r, ['الفصل', 'الشعبة', 'الفصل / الشعبة', 'classSection', 'class']),
+                            guardianName: getFlexibleColumnValue(r, ['اسم ولي الأمر', 'ولي الأمر', 'المستلم', 'guardianName']),
+                            guardianPhone: getFlexibleColumnValue(r, ['جوال ولي الأمر', 'رقم الجوال', 'الجوال', 'guardianPhone', 'phone'])
+                        }));
                     } else {
-                        showToast('يرجى التأكد من الاتصال بالإنترنت لقراءة ملفات XLSX', 'error');
+                        const text = new TextDecoder('utf-8').decode(e.target.result);
+                        const lines = text.split(/\r?\n/).filter(l => l.trim() !== '');
+                        for (let i = 1; i < lines.length; i++) {
+                            const cols = lines[i].split(',').map(c => c.replace(/^"|"$/g, '').trim());
+                            if (cols[0]) {
+                                parsed.push({
+                                    studentName: cols[0] || '',
+                                    academicId: cols[1] || '',
+                                    grade: cols[2] || '',
+                                    classSection: cols[3] || '',
+                                    guardianName: cols[4] || '',
+                                    guardianPhone: cols[5] || ''
+                                });
+                            }
+                        }
                     }
+
+                    parsed = parsed.filter(s => s.studentName !== '');
+                    if (parsed.length === 0) {
+                        showToast('لم يتم العثور على بيانات طلاب صالحة في الملف', 'error');
+                        return;
+                    }
+
+                    studentsDB = parsed;
+                    localStorage.setItem(STORAGE_STUDENTS, JSON.stringify(studentsDB));
+                    populateGrades();
+                    applySettingsToUI();
+
+                    // تحديد أول صف وفصل مستورد تلقائياً لإظهار الطلاب فوراً للمستخدم
+                    if (studentsDB[0].grade) {
+                        document.getElementById('select-grade').value = studentsDB[0].grade;
+                        populateClasses();
+                        if (studentsDB[0].classSection) {
+                            document.getElementById('select-class').value = studentsDB[0].classSection;
+                            populateStudentsDropdown();
+                        }
+                    }
+
+                    closeSettingsModal();
+                    showToast(`تم استيراد ${studentsDB.length} طالب وتحديث قوائم الصفوف والفصول بنجاح!`, 'success');
                 } catch (err) {
-                    showToast('حدث خطأ أثناء قراءة الملف، تأكد من صيغة Excel', 'error');
+                    showToast('تعذر قراءة الملف، تأكد من استخدام قالب Excel الصحيح', 'error');
                 }
                 event.target.value = '';
             };
@@ -1107,14 +1114,75 @@
             studentsDB = [...DEFAULT_STUDENTS];
             localStorage.setItem(STORAGE_STUDENTS, JSON.stringify(studentsDB));
             populateGrades();
-            filterStudentsDropdown();
             applySettingsToUI();
-            showToast('تمت استعادة البيانات التجريبية للطلاب', 'info');
+            showToast('تمت استعادة قائمة الطلاب التجريبية', 'info');
+        }
+
+        function exportRecordsToExcel() {
+            const filtered = getFilteredRecords();
+            if (filtered.length === 0) {
+                showToast('لا توجد سجلات لتصديرها حالياً', 'warning');
+                return;
+            }
+
+            const statusMap = { approved: 'تم الخروج', pending: 'بانتظار البوابة', rejected: 'مرفوض' };
+            const headers = ['م', 'رقم التصريح', 'التاريخ', 'الرقم الأكاديمي', 'اسم الطالب', 'الصف', 'الفصل', 'سبب الاستئذان', 'الوكيل المصرّح', 'اسم المستلم', 'صلة القرابة', 'جوال ولي الأمر', 'وقت الطلب', 'وقت الخروج', 'الموظف الإداري', 'الحالة'];
+            const dataRows = filtered.map((r, i) => [
+                i + 1, r.id, r.date, r.academicId, r.studentName, r.grade, r.classSection,
+                r.reason, r.deputyName, r.guardianName, r.relation, r.guardianPhone,
+                r.requestTime, r.exitTime, r.adminName || '-', statusMap[r.status] || r.status
+            ]);
+
+            if (typeof XLSX !== 'undefined') {
+                const ws = XLSX.utils.aoa_to_sheet([headers, ...dataRows]);
+                ws['!cols'] = [
+                    { wch: 5 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 28 }, { wch: 16 },
+                    { wch: 8 }, { wch: 20 }, { wch: 20 }, { wch: 24 }, { wch: 12 }, { wch: 14 },
+                    { wch: 11 }, { wch: 11 }, { wch: 22 }, { wch: 14 }
+                ];
+                const wb = XLSX.utils.book_new();
+                if (!wb.Workbook) wb.Workbook = {};
+                wb.Workbook.Views = [{ RTL: true }];
+                XLSX.utils.book_append_sheet(wb, ws, 'سجل_الاستئذان');
+                XLSX.writeFile(wb, `تقرير_استئذان_الطلاب_${getTodayISO()}.xlsx`);
+            } else {
+                const csv = '\uFEFF' + [headers, ...dataRows]
+                    .map(row => row.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
+                    .join('\n');
+                triggerFileDownload(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), `تقرير_استئذان_الطلاب_${getTodayISO()}.csv`);
+            }
+            showToast('تم تصدير تقرير الإكسل بنجاح!', 'success');
+        }
+
+        function triggerFileDownload(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
         }
 
         /* =========================================================
-           إنشاء الطلبات ومعالجة الموظف الإداري
+           إرسال الطلبات وقرارات الموظف الإداري وتحديث الواجهات
            ========================================================= */
+        function playBellSound() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, ctx.currentTime);
+                gain.gain.setValueAtTime(0.08, ctx.currentTime);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.16);
+            } catch (e) {}
+        }
+
         function handleCreateLeaveRequest(e) {
             e.preventDefault();
             const newReq = {
@@ -1139,17 +1207,16 @@
 
             records.unshift(newReq);
             localStorage.setItem(STORAGE_RECORDS, JSON.stringify(records));
+            playBellSound();
+            refreshAllViews();
+            showToast(`تم إرسال طلب استئذان الطالب (${newReq.studentName}) إلى الموظف الإداري`, 'success');
 
-            // تفريغ حقول الطالب فقط للإدخال السريع التالي
             document.getElementById('select-student').value = '';
             document.getElementById('input-student-name').value = '';
             document.getElementById('input-academic-id').value = '';
             document.getElementById('input-guardian-name').value = '';
             document.getElementById('input-guardian-phone').value = '';
             document.getElementById('input-deputy-notes').value = '';
-
-            refreshAllViews();
-            showToast(`تم إرسال طلب استئذان (${newReq.studentName}) إلى الموظف الإداري!`, 'warning');
         }
 
         function openDecisionModal(id, type) {
@@ -1165,14 +1232,14 @@
 
             if (type === 'approved') {
                 header.className = 'px-5 py-3.5 text-white font-black flex items-center justify-between bg-emerald-700';
-                title.textContent = 'اعتماد السماح بخروج الطالب';
-                desc.innerHTML = `تأكيد السماح بخروج الطالب <strong>${req.studentName}</strong> برفقة <strong>${req.guardianName}</strong> (${req.relation})؟`;
+                title.textContent = 'تأكيد السماح بخروج الطالب';
+                desc.textContent = `اعتماد خروج الطالب: ${req.studentName} برفقة (${req.guardianName} - ${req.relation}).`;
                 btn.className = 'px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-black shadow';
-                btn.textContent = 'تأكيد الخروج وطباعة التصريح';
+                btn.textContent = 'السماح بالخروج وطباعة التصريح';
             } else {
                 header.className = 'px-5 py-3.5 text-white font-black flex items-center justify-between bg-rose-700';
                 title.textContent = 'رفض طلب الاستئذان';
-                desc.innerHTML = `يرجى كتابة سبب رفض استئذان الطالب <strong>${req.studentName}</strong>:`;
+                desc.textContent = `سيتم رفض طلب استئذان الطالب: ${req.studentName} وإشعار الوكيل.`;
                 btn.className = 'px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-black shadow';
                 btn.textContent = 'تأكيد الرفض';
             }
@@ -1182,162 +1249,155 @@
 
         function closeDecisionModal() {
             document.getElementById('decision-modal').classList.add('hidden');
+            pendingDecision = { id: null, type: null };
         }
 
         function submitDecision() {
-            const idx = records.findIndex(r => r.id === pendingDecision.id);
+            const { id, type } = pendingDecision;
+            if (!id || !type) return;
+
+            const idx = records.findIndex(r => r.id === id);
             if (idx === -1) return;
 
             const note = document.getElementById('decision-note').value.trim();
-            const isApproved = pendingDecision.type === 'approved';
-
-            records[idx].status = isApproved ? 'approved' : 'rejected';
+            records[idx].status = type;
             records[idx].adminName = settings.adminName;
-            records[idx].adminNotes = note || (isApproved ? 'تم التحقق من هوية المستلم' : 'مرفوض من الإدارة');
-            records[idx].exitTime = isApproved ? getTimeNow() : '-';
+            records[idx].adminNotes = note || (type === 'approved' ? 'تم التحقق من هوية المستلم والسماح بالخروج' : 'مرفوض من الإدارة');
+            records[idx].exitTime = type === 'approved' ? getTimeNow() : '-';
 
-            const targetId = pendingDecision.id;
             localStorage.setItem(STORAGE_RECORDS, JSON.stringify(records));
             closeDecisionModal();
             refreshAllViews();
 
-            if (isApproved) {
-                showToast(`تم اعتماد خروج الطالب: ${records[idx].studentName}`, 'success');
-                openPermitModal(targetId);
+            if (type === 'approved') {
+                showToast(`تم السماح بخروج الطالب: ${records[idx].studentName}`, 'success');
+                openPermitModal(id);
             } else {
-                showToast(`تم رفض طلب الاستئذان`, 'error');
+                showToast(`تم رفض طلب الطالب: ${records[idx].studentName}`, 'warning');
             }
         }
 
-        /* =========================================================
-           تحديث الواجهات (الوكيل، الإداري، التقارير)
-           ========================================================= */
         function getStatusPill(status) {
-            if (status === 'approved') return `<span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">تم الخروج</span>`;
-            if (status === 'rejected') return `<span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-800">مرفوض</span>`;
-            return `<span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800">بانتظار البوابة</span>`;
+            if (status === 'approved') {
+                return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800"><i class="fa-solid fa-check"></i> تم الخروج</span>`;
+            }
+            if (status === 'rejected') {
+                return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-800"><i class="fa-solid fa-xmark"></i> مرفوض</span>`;
+            }
+            return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800"><i class="fa-solid fa-clock"></i> بانتظار البوابة</span>`;
         }
 
         function refreshAllViews() {
             const today = getTodayISO();
-            const pendingList = records.filter(r => r.status === 'pending');
-            const approvedToday = records.filter(r => r.status === 'approved' && r.date === today);
+            const pendingCount = records.filter(r => r.status === 'pending').length;
+            const approvedTodayCount = records.filter(r => r.status === 'approved' && r.date === today).length;
 
-            // شارة الإشعارات في الشريط العلوي
-            const badge = document.getElementById('nav-pending-badge');
-            if (pendingList.length > 0) {
-                badge.textContent = pendingList.length;
-                badge.classList.remove('hidden');
-            } else {
-                badge.classList.add('hidden');
-            }
+            const navBadge = document.getElementById('nav-pending-badge');
+            navBadge.textContent = pendingCount;
+            navBadge.classList.toggle('hidden', pendingCount === 0);
 
-            // 1. تحديث قائمة الوكيل
-            const todayRecords = records.filter(r => r.date === today);
-            document.getElementById('deputy-today-pill').textContent = `${todayRecords.length} طلبات اليوم`;
-            const deputyListEl = document.getElementById('deputy-today-list');
+            document.getElementById('admin-pending-count').textContent = pendingCount;
+            document.getElementById('admin-approved-count').textContent = approvedTodayCount;
 
-            if (todayRecords.length === 0) {
-                deputyListEl.innerHTML = `<div class="text-center py-8 text-slate-400 text-sm">لا توجد طلبات استئذان مسجلة اليوم</div>`;
-            } else {
-                deputyListEl.innerHTML = todayRecords.map(r => `
-                    <div class="p-3.5 rounded-xl border ${r.status === 'pending' ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200 bg-slate-50/60'} flex items-center justify-between gap-2">
-                        <div>
-                            <div class="text-sm font-black text-slate-800">${r.studentName}</div>
-                            <div class="text-xs font-bold text-slate-500 mt-0.5">
-                                ${r.grade} (${r.classSection}) • الأكاديمي: ${r.academicId} • الوقت: ${r.requestTime}
-                            </div>
-                        </div>
-                        <div class="flex items-center gap-2 shrink-0">
-                            ${getStatusPill(r.status)}
-                            ${r.status === 'approved' ? `
-                                <button onclick="openPermitModal('${r.id}')" class="p-2 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-800 transition" title="طباعة التصريح">
-                                    <i class="fa-solid fa-print"></i>
-                                </button>` : ''}
-                        </div>
-                    </div>
-                `).join('');
-            }
-
-            // 2. تحديث واجهة الموظف الإداري
-            document.getElementById('admin-pending-count').textContent = pendingList.length;
-            document.getElementById('admin-approved-count').textContent = approvedToday.length;
-
-            const adminPendingGrid = document.getElementById('admin-pending-grid');
-            if (pendingList.length === 0) {
-                adminPendingGrid.innerHTML = `<div class="col-span-full bg-white rounded-2xl p-6 text-center border border-slate-200 text-slate-500 text-sm">لا توجد طلبات بانتظار السماح بالخروج حالياً</div>`;
-            } else {
-                adminPendingGrid.innerHTML = pendingList.map(r => `
-                    <div class="bg-white rounded-2xl border-2 border-amber-400 p-4 shadow-sm pending-card-pulse flex flex-col justify-between">
-                        <div>
-                            <div class="flex items-center justify-between mb-2">
-                                <span class="text-xs font-black bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-lg">${r.id}</span>
-                                <span class="text-xs font-bold text-slate-500">${r.requestTime}</span>
-                            </div>
-                            <h4 class="text-base font-black text-slate-900">${r.studentName}</h4>
-                            <p class="text-xs font-extrabold text-blue-700 mt-0.5">${r.grade} - فصل (${r.classSection}) | الأكاديمي: ${r.academicId}</p>
-                            
-                            <div class="mt-3 bg-slate-50 rounded-xl p-3 border border-slate-200 text-xs space-y-1.5">
-                                <div><span class="text-slate-500">المستلم:</span> <strong>${r.guardianName} (${r.relation})</strong></div>
-                                <div><span class="text-slate-500">الجوال:</span> <strong dir="ltr">${r.guardianPhone}</strong></div>
-                                <div><span class="text-slate-500">السبب:</span> <strong>${r.reason}</strong></div>
-                                <div><span class="text-slate-500">الوكيل:</span> <strong>${r.deputyName}</strong></div>
-                                <div class="text-slate-600 pt-1 border-t border-slate-200">ملاحظة: ${r.deputyNotes}</div>
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-3 gap-2 mt-4">
-                            <button onclick="openDecisionModal('${r.id}', 'approved')" class="col-span-2 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm flex items-center justify-center gap-1.5">
-                                <i class="fa-solid fa-check"></i>
-                                <span>السماح بالخروج وطباعة</span>
-                            </button>
-                            <button onclick="openDecisionModal('${r.id}', 'rejected')" class="py-2.5 px-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-black flex items-center justify-center gap-1">
-                                <i class="fa-solid fa-xmark"></i>
-                                <span>رفض</span>
-                            </button>
-                        </div>
-                    </div>
-                `).join('');
-            }
-
-            const processedToday = records.filter(r => r.status !== 'pending' && r.date === today);
-            const adminProcessedGrid = document.getElementById('admin-processed-grid');
-            if (processedToday.length === 0) {
-                adminProcessedGrid.innerHTML = `<div class="col-span-full bg-white rounded-2xl p-6 text-center border border-slate-200 text-slate-500 text-sm">لا توجد طلبات معالجة اليوم بعد</div>`;
-            } else {
-                adminProcessedGrid.innerHTML = processedToday.map(r => `
-                    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm border-r-4 ${r.status === 'approved' ? 'border-r-emerald-600' : 'border-r-rose-600'} flex flex-col justify-between">
-                        <div>
-                            <div class="flex items-center justify-between mb-1.5">
-                                <span class="text-xs font-bold text-slate-500">${r.id}</span>
-                                ${getStatusPill(r.status)}
-                            </div>
-                            <h4 class="text-sm font-black text-slate-900">${r.studentName}</h4>
-                            <p class="text-xs text-slate-500 mb-2">${r.grade} (${r.classSection}) | الأكاديمي: ${r.academicId}</p>
-                            <div class="text-xs bg-slate-50 p-2.5 rounded-lg border border-slate-100 space-y-1">
-                                <div>المستلم: <strong>${r.guardianName} (${r.relation})</strong></div>
-                                <div>وقت الخروج الفعلي: <strong>${r.exitTime}</strong></div>
-                                <div>الموظف الإداري: <strong>${r.adminName}</strong></div>
-                            </div>
-                        </div>
-                        <div class="mt-3">
-                            ${r.status === 'approved' ? `
-                                <button onclick="openPermitModal('${r.id}')" class="w-full py-2 px-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-black flex items-center justify-center gap-1.5">
-                                    <i class="fa-solid fa-print"></i>
-                                    <span>معاينة وطباعة تصريح الخروج</span>
-                                </button>` : `<div class="text-xs text-rose-700 font-bold">سبب الرفض: ${r.adminNotes}</div>`}
-                        </div>
-                    </div>
-                `).join('');
-            }
-
-            // 3. تحديث الإحصائيات وجدول التقارير
             document.getElementById('stat-total').textContent = records.length;
             document.getElementById('stat-approved').textContent = records.filter(r => r.status === 'approved').length;
-            document.getElementById('stat-pending').textContent = pendingList.length;
+            document.getElementById('stat-pending').textContent = pendingCount;
             document.getElementById('stat-rejected').textContent = records.filter(r => r.status === 'rejected').length;
 
+            renderDeputyTodayList();
+            renderAdminCards();
             renderReportsTable();
+        }
+
+        function renderDeputyTodayList() {
+            const container = document.getElementById('deputy-today-list');
+            const today = getTodayISO();
+            const todayList = records.filter(r => r.date === today);
+            document.getElementById('deputy-today-pill').textContent = `${todayList.length} طلبات اليوم`;
+
+            if (todayList.length === 0) {
+                container.innerHTML = `<div class="text-center py-8 text-slate-400 text-sm font-bold">لا توجد طلبات استئذان مسجلة اليوم.</div>`;
+                return;
+            }
+
+            container.innerHTML = todayList.map(r => `
+                <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+                    <div class="space-y-1">
+                        <div class="font-black text-sm text-slate-800">${r.studentName} <span class="text-xs font-bold text-blue-700">(${r.grade} - ${r.classSection})</span></div>
+                        <div class="text-xs text-slate-600">الرقم الأكاديمي: <strong>${r.academicId}</strong> | المستلم: <strong>${r.guardianName}</strong> (${r.relation})</div>
+                        <div class="text-xs text-slate-500">السبب: ${r.reason} | وقت الطلب: ${r.requestTime}</div>
+                    </div>
+                    <div class="flex flex-col items-end gap-1.5 shrink-0">
+                        ${getStatusPill(r.status)}
+                        ${r.status === 'approved' ? `<button onclick="openPermitModal('${r.id}')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-extrabold text-slate-700 flex items-center gap-1"><i class="fa-solid fa-print text-blue-600"></i> طباعة</button>` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderAdminCards() {
+            const pendingGrid = document.getElementById('admin-pending-grid');
+            const processedGrid = document.getElementById('admin-processed-grid');
+            const today = getTodayISO();
+
+            const pending = records.filter(r => r.status === 'pending');
+            const processed = records.filter(r => r.status !== 'pending' && r.date === today);
+
+            pendingGrid.innerHTML = pending.length === 0
+                ? `<div class="col-span-full bg-white rounded-2xl p-6 text-center border border-slate-200 text-slate-500 text-sm font-bold">لا توجد طلبات بانتظار السماح بالخروج حالياً.</div>`
+                : pending.map(r => `
+                    <div class="bg-white rounded-2xl p-4 border-2 border-amber-300 shadow-sm pending-card-pulse flex flex-col justify-between gap-3">
+                        <div>
+                            <div class="flex items-start justify-between gap-2 mb-2">
+                                <div>
+                                    <h4 class="font-black text-base text-slate-900">${r.studentName}</h4>
+                                    <p class="text-xs text-slate-500 font-bold">${r.grade} - فصل ${r.classSection} | الأكاديمي: <strong class="text-blue-700">${r.academicId}</strong></p>
+                                </div>
+                                ${getStatusPill(r.status)}
+                            </div>
+                            <div class="bg-slate-50 rounded-xl p-3 text-xs space-y-1.5 text-slate-700 border border-slate-200/70">
+                                <div><strong>المستلم:</strong> ${r.guardianName} (${r.relation}) — <span dir="ltr">${r.guardianPhone}</span></div>
+                                <div><strong>سبب الاستئذان:</strong> ${r.reason}</div>
+                                <div><strong>الوكيل المصرّح:</strong> ${r.deputyName} (${r.requestTime})</div>
+                                <div><strong>ملاحظات الوكيل:</strong> ${r.deputyNotes}</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 pt-1">
+                            <button onclick="openDecisionModal('${r.id}', 'approved')" class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-black shadow-sm flex items-center justify-center gap-1.5 transition">
+                                <i class="fa-solid fa-check"></i> السماح بالخروج وطباعة التصريح
+                            </button>
+                            <button onclick="openDecisionModal('${r.id}', 'rejected')" class="py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-black shadow-sm flex items-center justify-center gap-1 transition">
+                                <i class="fa-solid fa-xmark"></i> رفض
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+
+            processedGrid.innerHTML = processed.length === 0
+                ? `<div class="col-span-full bg-white rounded-2xl p-6 text-center border border-slate-200 text-slate-500 text-sm font-bold">لا توجد طلبات معالجة اليوم بعد.</div>`
+                : processed.map(r => `
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col justify-between gap-3">
+                        <div>
+                            <div class="flex items-start justify-between gap-2 mb-2">
+                                <div>
+                                    <h4 class="font-black text-sm text-slate-900">${r.studentName}</h4>
+                                    <p class="text-xs text-slate-500">${r.grade} - فصل ${r.classSection} | الأكاديمي: ${r.academicId}</p>
+                                </div>
+                                ${getStatusPill(r.status)}
+                            </div>
+                            <div class="bg-slate-50 rounded-xl p-2.5 text-xs space-y-1 text-slate-700">
+                                <div><strong>المستلم:</strong> ${r.guardianName} (${r.relation})</div>
+                                <div><strong>وقت الخروج الفعلي:</strong> ${r.exitTime}</div>
+                                <div><strong>الموظف الإداري:</strong> ${r.adminName}</div>
+                            </div>
+                        </div>
+                        <div>
+                            ${r.status === 'approved'
+                                ? `<button onclick="openPermitModal('${r.id}')" class="w-full py-2 px-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-black flex items-center justify-center gap-1.5"><i class="fa-solid fa-print"></i> معاينة وطباعة التصريح</button>`
+                                : `<div class="text-xs text-rose-700 bg-rose-50 px-2.5 py-1.5 rounded-lg">سبب الرفض: ${r.adminNotes}</div>`}
+                        </div>
+                    </div>
+                `).join('');
         }
 
         function getFilteredRecords() {
@@ -1350,123 +1410,162 @@
                     r.studentName.toLowerCase().includes(q) ||
                     String(r.academicId).toLowerCase().includes(q) ||
                     r.guardianName.toLowerCase().includes(q);
-                const matchS = status === 'all' || r.status === status;
-                const matchD = !date || r.date === date;
-                return matchQ && matchS && matchD;
+                const matchStatus = status === 'all' || r.status === status;
+                const matchDate = !date || r.date === date;
+                return matchQ && matchStatus && matchDate;
             });
         }
 
         function renderReportsTable() {
-            const filtered = getFilteredRecords();
             const tbody = document.getElementById('reports-tbody');
+            const filtered = getFilteredRecords();
 
             if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="12" class="py-8 text-center text-slate-400">لا توجد سجلات مطابقة</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="12" class="py-8 text-center text-slate-400 font-bold">لا توجد سجلات مطابقة لمعايير البحث</td></tr>`;
                 return;
             }
 
             tbody.innerHTML = filtered.map((r, i) => `
-                <tr class="hover:bg-slate-50">
+                <tr class="hover:bg-slate-50 transition">
                     <td class="py-2.5 px-3">${i + 1}</td>
                     <td class="py-2.5 px-3 whitespace-nowrap">${r.date}</td>
-                    <td class="py-2.5 px-3 font-black text-blue-900">${r.academicId}</td>
+                    <td class="py-2.5 px-3 font-black text-blue-800">${r.academicId}</td>
                     <td class="py-2.5 px-3 text-right font-black text-slate-900">${r.studentName}</td>
-                    <td class="py-2.5 px-3">${r.grade} (${r.classSection})</td>
+                    <td class="py-2.5 px-3 whitespace-nowrap">${r.grade} (${r.classSection})</td>
                     <td class="py-2.5 px-3">${r.reason}</td>
                     <td class="py-2.5 px-3">${r.deputyName}</td>
                     <td class="py-2.5 px-3">${r.guardianName} (${r.relation})</td>
                     <td class="py-2.5 px-3 whitespace-nowrap">${r.exitTime}</td>
                     <td class="py-2.5 px-3">${r.adminName || '-'}</td>
-                    <td class="py-2.5 px-3 whitespace-nowrap">${getStatusPill(r.status)}</td>
+                    <td class="py-2.5 px-3">${getStatusPill(r.status)}</td>
                     <td class="py-2.5 px-3">
-                        ${r.status === 'approved' ? `
-                            <button onclick="openPermitModal('${r.id}')" class="px-2.5 py-1 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-800 text-xs font-black">
-                                <i class="fa-solid fa-print"></i>
-                            </button>` : '-'}
+                        ${r.status === 'approved'
+                            ? `<button onclick="openPermitModal('${r.id}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-blue-100 text-blue-700" title="معاينة وطباعة"><i class="fa-solid fa-print"></i></button>`
+                            : '-'}
                     </td>
                 </tr>
             `).join('');
         }
 
         /* =========================================================
-           معاينة وطباعة تصريح الخروج الرسمي المدمج (A5 / نصف A4)
+           بناء الترويسة الرسمية الموحدة والبرواز الهندسي (للتصريح والتقرير)
            ========================================================= */
-        function buildCompactPermitHTML(r) {
+        const MINISTRY_LOGO_URL = 'https://imgg.io/images/2026/10/08/3a569384448cf40c2b220b57f6fb5653.png';
+
+        function buildOfficialHeaderHTML(leftLinesHTML) {
             return `
-                <div style="border: 2px solid #0f172a; border-radius: 8px; padding: 14px 18px; background: #fff; color: #000; max-width: 155mm; margin: 0 auto; font-family: 'Tajawal', sans-serif; font-weight: 700;">
-                    <!-- ترويسة وزارة التعليم الرسمية -->
-                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 10px; font-size: 12px; line-height: 1.45;">
-                        <div style="text-align: right;">
-                            <div style="font-weight: 900;">المملكة العربية السعودية</div>
-                            <div>وزارة التعليم</div>
-                            <div>الإدارة العامة للتعليم بمنطقة نجران</div>
-                            <div style="font-weight: 900; color: #1e3a8a;">${settings.schoolName}</div>
-                        </div>
-                        <div style="text-align: center;">
-                            <div style="background: #f1f5f9; border: 1.5px solid #0f172a; padding: 4px 14px; border-radius: 6px; font-size: 15px; font-weight: 900;">
-                                تصريح خروج طالب
-                            </div>
-                            <div style="font-size: 11px; margin-top: 3px;">أثناء الدوام الرسمي</div>
-                        </div>
-                        <div style="text-align: left; font-size: 11.5px;">
-                            <div style="font-weight: 900;">رقم التصريح: ${r.id}</div>
-                            <div>التاريخ: ${r.date}</div>
-                            <div>وقت الخروج: <strong>${r.exitTime}</strong></div>
-                        </div>
+                <div style="display: grid; grid-template-columns: 1.2fr 0.8fr 1.2fr; align-items: center; border-bottom: 2.5px double #0f172a; padding-bottom: 10px; margin-bottom: 12px; gap: 8px;">
+                    <!-- العمود الأيمن: الجهة الرسمية واسم المدرسة -->
+                    <div style="text-align: right; font-size: 11.5px; line-height: 1.55; color: #0f172a;">
+                        <div style="font-weight: 900; font-size: 12.5px;">المملكة العربية السعودية</div>
+                        <div style="font-weight: 800;">وزارة التعليم</div>
+                        <div style="font-weight: 800;">الإدارة العامة للتعليم بمنطقة نجران</div>
+                        <div style="font-weight: 900; color: #1e3a8a; margin-top: 1px;">${settings.schoolName}</div>
                     </div>
 
-                    <!-- جدول البيانات المدمج -->
-                    <table style="width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 8px;">
-                        <tr>
-                            <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; width: 20%; font-weight: 900;">اسم الطالب</td>
-                            <td style="border: 1px solid #64748b; padding: 5px 8px; width: 35%; font-weight: 900;">${r.studentName}</td>
-                            <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; width: 20%; font-weight: 900;">الرقم الأكاديمي</td>
-                            <td style="border: 1px solid #64748b; padding: 5px 8px; width: 25%; font-weight: 900;">${r.academicId}</td>
-                        </tr>
-                        <tr>
-                            <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; font-weight: 900;">الصف والفصل</td>
-                            <td style="border: 1px solid #64748b; padding: 5px 8px;">${r.grade} - (${r.classSection})</td>
-                            <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; font-weight: 900;">سبب الاستئذان</td>
-                            <td style="border: 1px solid #64748b; padding: 5px 8px;">${r.reason}</td>
-                        </tr>
-                        <tr>
-                            <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; font-weight: 900;">المستلم وصلته</td>
-                            <td style="border: 1px solid #64748b; padding: 5px 8px;">${r.guardianName} (${r.relation})</td>
-                            <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; font-weight: 900;">جوال ولي الأمر</td>
-                            <td style="border: 1px solid #64748b; padding: 5px 8px;" dir="ltr">${r.guardianPhone}</td>
-                        </tr>
-                        <tr>
-                            <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; font-weight: 900;">الوكيل المصرّح</td>
-                            <td style="border: 1px solid #64748b; padding: 5px 8px;">${r.deputyName} (${r.requestTime})</td>
-                            <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; font-weight: 900;">الموظف الإداري</td>
-                            <td style="border: 1px solid #64748b; padding: 5px 8px;">${r.adminName || settings.adminName}</td>
-                        </tr>
-                    </table>
-
-                    <div style="font-size: 11.5px; background: #f8fafc; border: 1px solid #94a3b8; border-radius: 5px; padding: 4px 8px; margin-bottom: 10px;">
-                        <strong>ملاحظات:</strong> ${r.deputyNotes} — ${r.adminNotes}
+                    <!-- العمود الأوسط: شعار وزارة التعليم الرسمي -->
+                    <div style="text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+                        <img src="${MINISTRY_LOGO_URL}" alt="شعار وزارة التعليم"
+                             style="max-height: 64px; max-width: 115px; width: auto; height: auto; object-fit: contain; mix-blend-mode: multiply;"
+                             onerror="this.style.display='none'">
                     </div>
 
-                    <!-- التواقيع الثلاثة -->
-                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; font-size: 11.5px; border-top: 1px dashed #64748b; padding-top: 8px;">
-                        <div>
-                            <div style="font-weight: 900;">وكيل شؤون الطلاب</div>
-                            <div style="height: 26px; border-bottom: 1px solid #475569; margin: 2px 10px;"></div>
-                            <div>${r.deputyName}</div>
-                        </div>
-                        <div>
-                            <div style="font-weight: 900;">الموظف الإداري (البوابة)</div>
-                            <div style="height: 26px; border-bottom: 1px solid #475569; margin: 2px 10px;"></div>
-                            <div>${r.adminName || settings.adminName}</div>
-                        </div>
-                        <div>
-                            <div style="font-weight: 900;">توقيع ولي الأمر المستلم</div>
-                            <div style="height: 26px; border-bottom: 1px solid #475569; margin: 2px 10px;"></div>
-                            <div>${r.guardianName}</div>
-                        </div>
+                    <!-- العمود الأيسر: بيانات الوثيقة والتاريخ -->
+                    <div style="text-align: left; font-size: 11.5px; line-height: 1.6; color: #0f172a;">
+                        ${leftLinesHTML}
                     </div>
                 </div>
             `;
+        }
+
+        function wrapWithOfficialFrame(innerContentHTML, maxWidth = '100%') {
+            return `
+                <div style="border: 3px solid #1e3a8a; border-radius: 10px; padding: 4px; background: #ffffff; max-width: ${maxWidth}; margin: 0 auto; box-sizing: border-box;">
+                    <div style="border: 1px solid #0f766e; border-radius: 7px; padding: 14px 18px; position: relative; background: #ffffff; color: #0f172a; font-family: 'Tajawal', sans-serif; font-weight: 700;">
+                        <!-- زوايا هندسية جمالية خفيفة -->
+                        <div style="position: absolute; top: 5px; right: 5px; width: 12px; height: 12px; border-top: 2.5px solid #1e3a8a; border-right: 2.5px solid #1e3a8a;"></div>
+                        <div style="position: absolute; top: 5px; left: 5px; width: 12px; height: 12px; border-top: 2.5px solid #1e3a8a; border-left: 2.5px solid #1e3a8a;"></div>
+                        <div style="position: absolute; bottom: 5px; right: 5px; width: 12px; height: 12px; border-bottom: 2.5px solid #1e3a8a; border-right: 2.5px solid #1e3a8a;"></div>
+                        <div style="position: absolute; bottom: 5px; left: 5px; width: 12px; height: 12px; border-bottom: 2.5px solid #1e3a8a; border-left: 2.5px solid #1e3a8a;"></div>
+                        ${innerContentHTML}
+                    </div>
+                </div>
+            `;
+        }
+
+        /* =========================================================
+           معاينة وطباعة تصريح الخروج الرسمي المدمج بالبرواز والشعار
+           ========================================================= */
+        function buildCompactPermitHTML(r) {
+            const leftInfo = `
+                <div style="font-weight: 900; color: #1e3a8a;">رقم التصريح: ${r.id}</div>
+                <div>التاريخ: <strong>${r.date}</strong></div>
+                <div>وقت الطلب: <strong>${r.requestTime}</strong></div>
+                <div>وقت الخروج: <strong style="color: #0f766e;">${r.exitTime}</strong></div>
+            `;
+
+            const bodyHTML = `
+                ${buildOfficialHeaderHTML(leftInfo)}
+
+                <div style="text-align: center; margin-bottom: 10px;">
+                    <span style="display: inline-block; background: linear-gradient(to left, #eff6ff, #f0fdfa, #eff6ff); border: 1.5px solid #1e3a8a; color: #0f172a; padding: 4px 22px; border-radius: 6px; font-size: 14.5px; font-weight: 900;">
+                        تصريح خروج طالب أثناء الدوام الرسمي
+                    </span>
+                </div>
+
+                <!-- جدول البيانات المدمج -->
+                <table style="width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 8px;">
+                    <tr>
+                        <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; width: 20%; font-weight: 900;">اسم الطالب</td>
+                        <td style="border: 1px solid #64748b; padding: 5px 8px; width: 35%; font-weight: 900;">${r.studentName}</td>
+                        <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; width: 20%; font-weight: 900;">الرقم الأكاديمي</td>
+                        <td style="border: 1px solid #64748b; padding: 5px 8px; width: 25%; font-weight: 900; color: #1e3a8a;">${r.academicId}</td>
+                    </tr>
+                    <tr>
+                        <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; font-weight: 900;">الصف والفصل</td>
+                        <td style="border: 1px solid #64748b; padding: 5px 8px;">${r.grade} - (${r.classSection})</td>
+                        <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; font-weight: 900;">سبب الاستئذان</td>
+                        <td style="border: 1px solid #64748b; padding: 5px 8px;">${r.reason}</td>
+                    </tr>
+                    <tr>
+                        <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; font-weight: 900;">المستلم وصلته</td>
+                        <td style="border: 1px solid #64748b; padding: 5px 8px;">${r.guardianName} (${r.relation})</td>
+                        <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; font-weight: 900;">جوال ولي الأمر</td>
+                        <td style="border: 1px solid #64748b; padding: 5px 8px;" dir="ltr">${r.guardianPhone}</td>
+                    </tr>
+                    <tr>
+                        <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; font-weight: 900;">الوكيل المصرّح</td>
+                        <td style="border: 1px solid #64748b; padding: 5px 8px;">${r.deputyName}</td>
+                        <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; font-weight: 900;">الموظف الإداري</td>
+                        <td style="border: 1px solid #64748b; padding: 5px 8px;">${r.adminName || settings.adminName}</td>
+                    </tr>
+                </table>
+
+                <div style="font-size: 11.5px; background: #f8fafc; border: 1px solid #94a3b8; border-radius: 5px; padding: 4px 8px; margin-bottom: 10px;">
+                    <strong>ملاحظات:</strong> ${r.deputyNotes} — ${r.adminNotes}
+                </div>
+
+                <!-- التواقيع الثلاثة -->
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; font-size: 11.5px; border-top: 1px dashed #64748b; padding-top: 8px;">
+                    <div>
+                        <div style="font-weight: 900;">وكيل شؤون الطلاب</div>
+                        <div style="height: 26px; border-bottom: 1px solid #475569; margin: 2px 10px;"></div>
+                        <div>${r.deputyName}</div>
+                    </div>
+                    <div>
+                        <div style="font-weight: 900;">الموظف الإداري (البوابة)</div>
+                        <div style="height: 26px; border-bottom: 1px solid #475569; margin: 2px 10px;"></div>
+                        <div>${r.adminName || settings.adminName}</div>
+                    </div>
+                    <div>
+                        <div style="font-weight: 900;">توقيع ولي الأمر المستلم</div>
+                        <div style="height: 26px; border-bottom: 1px solid #475569; margin: 2px 10px;"></div>
+                        <div>${r.guardianName}</div>
+                    </div>
+                </div>
+            `;
+
+            return wrapWithOfficialFrame(bodyHTML, '165mm');
         }
 
         function openPermitModal(id) {
@@ -1491,74 +1590,133 @@
         }
 
         /* =========================================================
-           طباعة التقرير المفصل
+           معاينة وطباعة تقرير الإحصائيات المفصل بنفس الترويسة والبرواز
            ========================================================= */
-        function printDetailedReport() {
+        function buildDetailedReportHTML() {
             const filtered = getFilteredRecords();
-            const nowStr = new Date().toLocaleString('ar-SA');
-            const statusMap = { approved: 'معتمد', pending: 'انتظار', rejected: 'مرفوض' };
+            const todayDate = getTodayISO();
+            const timeNow = getTimeNow();
+            const statusMap = { approved: 'تم الخروج', pending: 'بانتظار البوابة', rejected: 'مرفوض' };
 
-            const html = `
-                <div style="font-family: 'Tajawal', sans-serif; color: #000; font-weight: 700;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #000; padding-bottom: 8px; margin-bottom: 12px; font-size: 12px;">
-                        <div>
-                            <div style="font-weight: 900;">المملكة العربية السعودية - وزارة التعليم</div>
-                            <div>الإدارة العامة للتعليم بمنطقة نجران</div>
-                            <div style="font-weight: 900;">${settings.schoolName}</div>
-                        </div>
-                        <div style="text-align: center;">
-                            <h2 style="font-size: 16px; font-weight: 900; margin: 0;">تقرير حركة استئذان الطلاب المفصل</h2>
-                        </div>
-                        <div style="text-align: left;">
-                            <div>تاريخ الطباعة: ${nowStr}</div>
-                            <div>إجمالي السجلات: ${filtered.length}</div>
-                        </div>
+            const totalCount = filtered.length;
+            const approvedCount = filtered.filter(r => r.status === 'approved').length;
+            const pendingCount = filtered.filter(r => r.status === 'pending').length;
+            const rejectedCount = filtered.filter(r => r.status === 'rejected').length;
+            const approvalRate = totalCount > 0 ? Math.round((approvedCount / totalCount) * 100) : 0;
+
+            const leftInfo = `
+                <div style="font-weight: 900; color: #1e3a8a;">التقرير الإحصائي المفصل</div>
+                <div>تاريخ الطباعة: <strong>${todayDate}</strong></div>
+                <div>وقت الطباعة: <strong>${timeNow}</strong></div>
+                <div>إجمالي السجلات: <strong style="color: #0f766e;">${totalCount}</strong></div>
+            `;
+
+            const reportInnerHTML = `
+                ${buildOfficialHeaderHTML(leftInfo)}
+
+                <div style="text-align: center; margin-bottom: 10px;">
+                    <span style="display: inline-block; background: linear-gradient(to left, #eff6ff, #f0fdfa, #eff6ff); border: 1.5px solid #1e3a8a; color: #0f172a; padding: 4px 24px; border-radius: 6px; font-size: 14.5px; font-weight: 900;">
+                        تقرير إحصائيات وحركة استئذان الطلاب المفصل
+                    </span>
+                </div>
+
+                <!-- ملخص بطاقات الإحصائيات داخل التقرير الرسمي -->
+                <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 12px; text-align: center;">
+                    <div style="border: 1.5px solid #cbd5e1; background: #f8fafc; border-radius: 6px; padding: 6px 4px;">
+                        <div style="font-size: 15px; font-weight: 900; color: #1e3a8a;">${totalCount}</div>
+                        <div style="font-size: 10.5px; color: #334155;">إجمالي الطلبات</div>
                     </div>
+                    <div style="border: 1.5px solid #86efac; background: #f0fdf4; border-radius: 6px; padding: 6px 4px;">
+                        <div style="font-size: 15px; font-weight: 900; color: #15803d;">${approvedCount}</div>
+                        <div style="font-size: 10.5px; color: #166534;">تم السماح بالخروج</div>
+                    </div>
+                    <div style="border: 1.5px solid #fde047; background: #fefce8; border-radius: 6px; padding: 6px 4px;">
+                        <div style="font-size: 15px; font-weight: 900; color: #b45309;">${pendingCount}</div>
+                        <div style="font-size: 10.5px; color: #92400e;">بانتظار البوابة</div>
+                    </div>
+                    <div style="border: 1.5px solid #fecaca; background: #fef2f2; border-radius: 6px; padding: 6px 4px;">
+                        <div style="font-size: 15px; font-weight: 900; color: #b91c1c;">${rejectedCount}</div>
+                        <div style="font-size: 10.5px; color: #991b1b;">مرفوضة</div>
+                    </div>
+                    <div style="border: 1.5px solid #99f6e4; background: #f0fdfa; border-radius: 6px; padding: 6px 4px;">
+                        <div style="font-size: 15px; font-weight: 900; color: #0f766e;">${approvalRate}%</div>
+                        <div style="font-size: 10.5px; color: #115e59;">نسبة الاعتماد</div>
+                    </div>
+                </div>
 
-                    <table style="width: 100%; border-collapse: collapse; font-size: 11px; text-align: center;">
-                        <thead>
-                            <tr style="background: #e2e8f0; font-weight: 900;">
-                                <th style="border: 1px solid #334155; padding: 5px;">#</th>
-                                <th style="border: 1px solid #334155; padding: 5px;">التاريخ</th>
-                                <th style="border: 1px solid #334155; padding: 5px;">الرقم الأكاديمي</th>
-                                <th style="border: 1px solid #334155; padding: 5px;">اسم الطالب</th>
-                                <th style="border: 1px solid #334155; padding: 5px;">الصف والفصل</th>
-                                <th style="border: 1px solid #334155; padding: 5px;">السبب</th>
-                                <th style="border: 1px solid #334155; padding: 5px;">الوكيل</th>
-                                <th style="border: 1px solid #334155; padding: 5px;">المستلم</th>
-                                <th style="border: 1px solid #334155; padding: 5px;">وقت الخروج</th>
-                                <th style="border: 1px solid #334155; padding: 5px;">الموظف الإداري</th>
-                                <th style="border: 1px solid #334155; padding: 5px;">الحالة</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${filtered.map((r, i) => `
-                                <tr>
-                                    <td style="border: 1px solid #334155; padding: 4px;">${i + 1}</td>
-                                    <td style="border: 1px solid #334155; padding: 4px;">${r.date}</td>
-                                    <td style="border: 1px solid #334155; padding: 4px;">${r.academicId}</td>
-                                    <td style="border: 1px solid #334155; padding: 4px; text-align: right;">${r.studentName}</td>
-                                    <td style="border: 1px solid #334155; padding: 4px;">${r.grade} (${r.classSection})</td>
-                                    <td style="border: 1px solid #334155; padding: 4px;">${r.reason}</td>
-                                    <td style="border: 1px solid #334155; padding: 4px;">${r.deputyName}</td>
-                                    <td style="border: 1px solid #334155; padding: 4px;">${r.guardianName} (${r.relation})</td>
-                                    <td style="border: 1px solid #334155; padding: 4px;">${r.exitTime}</td>
-                                    <td style="border: 1px solid #334155; padding: 4px;">${r.adminName || '-'}</td>
-                                    <td style="border: 1px solid #334155; padding: 4px;">${statusMap[r.status] || r.status}</td>
+                <!-- جدول البيانات التفصيلي -->
+                <table style="width: 100%; border-collapse: collapse; font-size: 10.5px; text-align: center; margin-bottom: 14px;">
+                    <thead>
+                        <tr style="background: #1e3a8a; color: #ffffff; font-weight: 900;">
+                            <th style="border: 1px solid #334155; padding: 5px 4px;">#</th>
+                            <th style="border: 1px solid #334155; padding: 5px 4px;">التاريخ</th>
+                            <th style="border: 1px solid #334155; padding: 5px 4px;">الرقم الأكاديمي</th>
+                            <th style="border: 1px solid #334155; padding: 5px 6px; text-align: right;">اسم الطالب</th>
+                            <th style="border: 1px solid #334155; padding: 5px 4px;">الصف والفصل</th>
+                            <th style="border: 1px solid #334155; padding: 5px 4px;">سبب الاستئذان</th>
+                            <th style="border: 1px solid #334155; padding: 5px 4px;">الوكيل</th>
+                            <th style="border: 1px solid #334155; padding: 5px 4px;">المستلم</th>
+                            <th style="border: 1px solid #334155; padding: 5px 4px;">وقت الخروج</th>
+                            <th style="border: 1px solid #334155; padding: 5px 4px;">الموظف الإداري</th>
+                            <th style="border: 1px solid #334155; padding: 5px 4px;">الحالة</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${filtered.length === 0
+                            ? `<tr><td colspan="11" style="border: 1px solid #334155; padding: 12px; color: #64748b;">لا توجد سجلات مطابقة لمعايير التصفية الحالية</td></tr>`
+                            : filtered.map((r, i) => `
+                                <tr style="background: ${i % 2 === 0 ? '#ffffff' : '#f8fafc'};">
+                                    <td style="border: 1px solid #64748b; padding: 4px;">${i + 1}</td>
+                                    <td style="border: 1px solid #64748b; padding: 4px; white-space: nowrap;">${r.date}</td>
+                                    <td style="border: 1px solid #64748b; padding: 4px; font-weight: 900; color: #1e3a8a;">${r.academicId}</td>
+                                    <td style="border: 1px solid #64748b; padding: 4px 6px; text-align: right; font-weight: 900;">${r.studentName}</td>
+                                    <td style="border: 1px solid #64748b; padding: 4px;">${r.grade} (${r.classSection})</td>
+                                    <td style="border: 1px solid #64748b; padding: 4px;">${r.reason}</td>
+                                    <td style="border: 1px solid #64748b; padding: 4px;">${r.deputyName}</td>
+                                    <td style="border: 1px solid #64748b; padding: 4px;">${r.guardianName} (${r.relation})</td>
+                                    <td style="border: 1px solid #64748b; padding: 4px; white-space: nowrap;">${r.exitTime}</td>
+                                    <td style="border: 1px solid #64748b; padding: 4px;">${r.adminName || '-'}</td>
+                                    <td style="border: 1px solid #64748b; padding: 4px; font-weight: 900;">${statusMap[r.status] || r.status}</td>
                                 </tr>
                             `).join('')}
-                        </tbody>
-                    </table>
+                    </tbody>
+                </table>
 
-                    <div style="display: flex; justify-content: space-between; margin-top: 25px; font-size: 12px; font-weight: 900;">
-                        <div>الموظف الإداري: ${settings.adminName}</div>
-                        <div>وكيل شؤون الطلاب: ${settings.deputyName}</div>
-                        <div>مدير المدرسة: ${settings.principalName}</div>
+                <!-- التوقيعات الرسمية في أسفل التقرير -->
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; text-align: center; font-size: 11.5px; border-top: 1.5px dashed #64748b; padding-top: 10px; margin-top: 8px;">
+                    <div>
+                        <div style="font-weight: 900;">الموظف الإداري (مُعد التقرير)</div>
+                        <div style="height: 26px; border-bottom: 1px solid #475569; margin: 2px 16px;"></div>
+                        <div style="font-weight: 900; color: #1e3a8a;">${settings.adminName}</div>
+                    </div>
+                    <div>
+                        <div style="font-weight: 900;">وكيل شؤون الطلاب</div>
+                        <div style="height: 26px; border-bottom: 1px solid #475569; margin: 2px 16px;"></div>
+                        <div style="font-weight: 900; color: #1e3a8a;">${settings.deputyName}</div>
+                    </div>
+                    <div>
+                        <div style="font-weight: 900;">يُعتمد / مدير المدرسة</div>
+                        <div style="height: 26px; border-bottom: 1px solid #475569; margin: 2px 16px;"></div>
+                        <div style="font-weight: 900; color: #1e3a8a;">${settings.principalName}</div>
                     </div>
                 </div>
             `;
 
+            return wrapWithOfficialFrame(reportInnerHTML, '100%');
+        }
+
+        function printDetailedReport() {
+            const html = buildDetailedReportHTML();
+            document.getElementById('report-preview-box').innerHTML = html;
             document.getElementById('print-report-container').innerHTML = html;
+            document.getElementById('report-modal').classList.remove('hidden');
+        }
+
+        function closeReportModal() {
+            document.getElementById('report-modal').classList.add('hidden');
+        }
+
+        function triggerReportPrint() {
             document.body.classList.remove('print-mode-permit');
             document.body.classList.add('print-mode-report');
             window.print();
