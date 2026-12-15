@@ -1,1765 +1,2457 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>نظام إدارة استئذان الطلاب الذكي</title>
-    
-    <!-- خط Tajawal العربي العريض والواضح -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800;900&display=swap" rel="stylesheet">
-    
-    <!-- مكتبة Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    
-    <!-- مكتبة أيقونات FontAwesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    
-    <!-- مكتبة SheetJS لقراءة ملفات Excel (مع محرك بديل مدمج يعمل حتى بدون إنترنت) -->
-    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نظام إدارة استئذان الطلاب الذكي</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --primary-light: #2563eb;
+      --secondary: #0f766e;
+      --success: #15803d;
+      --warning: #b45309;
+      --danger: #b91c1c;
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --radius: 12px;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    }
 
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Tajawal', 'sans-serif'],
-                    }
-                }
-            }
-        }
-    </script>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Tajawal', sans-serif;
+    }
 
-    <style>
-        * {
-            font-family: 'Tajawal', sans-serif;
-        }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      font-weight: 700;
+    }
 
-        body {
-            background-color: #f1f5f9;
-            color: #0f172a;
-            font-weight: 700;
-        }
+    /* =========================================================
+       LOGIN GATEWAY OVERLAY
+       ========================================================= */
+    .login-overlay {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #0f766e 100%);
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
 
-        /* تحسين شكل الحقول والقوائم المنسدلة */
-        input, select, textarea {
-            font-weight: 700 !important;
-            color: #0f172a !important;
-        }
+    .login-overlay.hidden {
+      display: none !important;
+    }
 
-        input::placeholder, textarea::placeholder {
-            font-weight: 500 !important;
-            color: #94a3b8 !important;
-        }
+    .login-card {
+      background: #ffffff;
+      width: 100%;
+      max-width: 470px;
+      border-radius: 18px;
+      padding: 1.75rem 1.85rem;
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.35);
+      border-top: 6px solid #0f766e;
+      animation: fadeIn 0.3s ease;
+    }
 
-        /* تأثير نبض للطلبات المعلقة */
-        @keyframes soft-pulse {
-            0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.35); }
-            50% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
-        }
-        .pending-card-pulse {
-            animation: soft-pulse 2.2s infinite;
-        }
+    .login-header {
+      text-align: center;
+      margin-bottom: 1.25rem;
+    }
 
-        /* تنسيقات الطباعة الرسمية الدقيقة بدون صفحات بيضاء فارغة */
-        @media print {
-            @page {
-                size: A4 portrait;
-                margin: 8mm;
-            }
+    .login-header img {
+      height: 58px;
+      margin-bottom: 0.5rem;
+    }
 
-            html, body {
-                background: #ffffff !important;
-                margin: 0 !important;
-                padding: 0 !important;
-                height: auto !important;
-            }
+    .login-header h2 {
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: #0f172a;
+    }
 
-            .no-print {
-                display: none !important;
-            }
+    .login-header p {
+      font-size: 0.84rem;
+      color: #475569;
+      font-weight: 600;
+    }
 
-            body.print-mode-permit #print-permit-container {
-                display: block !important;
-                width: 100% !important;
-            }
+    .role-select-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
 
-            body.print-mode-report #print-report-container {
-                display: block !important;
-                width: 100% !important;
-            }
-        }
+    .role-choice {
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 0.85rem 0.65rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: #f8fafc;
+    }
 
-        /* شريط تمرير أنيق */
-        ::-webkit-scrollbar {
-            width: 7px;
-            height: 7px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #f1f5f9;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 6px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8;
-        }
-    </style>
+    .role-choice i {
+      font-size: 1.45rem;
+      display: block;
+      margin-bottom: 0.35rem;
+      color: #475569;
+    }
+
+    .role-choice span {
+      display: block;
+      font-size: 0.92rem;
+      font-weight: 800;
+    }
+
+    .role-choice small {
+      display: block;
+      font-size: 0.74rem;
+      color: #64748b;
+      font-weight: 600;
+    }
+
+    .role-choice.active {
+      border-color: #1e3a8a;
+      background: #eff6ff;
+      color: #1e3a8a;
+      box-shadow: 0 4px 12px rgba(30, 58, 138, 0.14);
+    }
+
+    .role-choice.active i {
+      color: #1e3a8a;
+    }
+
+    .login-hint-box {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 9px;
+      padding: 0.65rem 0.85rem;
+      font-size: 0.78rem;
+      color: #166534;
+      margin-top: 0.85rem;
+      font-weight: 600;
+    }
+
+    /* Navbar */
+    .navbar {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #fff;
+      padding: 0.8rem 1.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.85rem;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.14);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand-icon {
+      width: 44px;
+      height: 44px;
+      background: #ffffff;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+      overflow: hidden;
+    }
+
+    .brand-icon img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .brand h1 { font-size: 1.15rem; font-weight: 900; }
+    .brand span { font-size: 0.78rem; color: #cbd5e1; font-weight: 500; }
+
+    .role-switcher {
+      display: flex;
+      background: rgba(255,255,255,0.12);
+      padding: 0.35rem;
+      border-radius: 11px;
+      gap: 0.35rem;
+      flex-wrap: wrap;
+    }
+
+    .role-btn {
+      background: transparent;
+      border: none;
+      color: #e2e8f0;
+      padding: 0.52rem 1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.88rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      transition: all 0.2s;
+    }
+
+    .role-btn:hover { background: rgba(255,255,255,0.14); }
+    .role-btn.active { background: #ffffff; color: var(--primary); box-shadow: 0 2px 8px rgba(0,0,0,0.16); }
+    .role-btn.hidden-role { display: none !important; }
+
+    .badge-count {
+      background: #dc2626;
+      color: #fff;
+      font-size: 0.75rem;
+      padding: 0.08rem 0.5rem;
+      border-radius: 999px;
+      font-weight: 800;
+    }
+
+    .badge-count.pulse { animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.16); } }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      flex-wrap: wrap;
+    }
+
+    .sync-pill {
+      background: rgba(16, 185, 129, 0.2);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: #a7f3d0;
+      padding: 0.35rem 0.7rem;
+      border-radius: 8px;
+      font-size: 0.76rem;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .btn-settings-nav {
+      background: rgba(255,255,255,0.16);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.28);
+      padding: 0.48rem 0.85rem;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      transition: 0.2s;
+    }
+
+    .btn-settings-nav:hover { background: rgba(255,255,255,0.26); }
+
+    .btn-logout-nav {
+      background: rgba(220, 38, 38, 0.25);
+      color: #fecaca;
+      border: 1px solid rgba(248, 113, 113, 0.4);
+      padding: 0.48rem 0.8rem;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .btn-logout-nav:hover { background: rgba(220, 38, 38, 0.45); color: #fff; }
+
+    .live-clock {
+      background: rgba(0,0,0,0.28);
+      padding: 0.45rem 0.8rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      direction: ltr;
+    }
+
+    /* Container & Layout */
+    .container {
+      max-width: 1380px;
+      margin: 1.5rem auto;
+      padding: 0 1rem;
+    }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; animation: fadeIn 0.22s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 1.35rem;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 1.35rem;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1.1rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1.5px solid #e2e8f0;
+      gap: 0.65rem;
+    }
+
+    .card-header.wrap { flex-wrap: wrap; }
+    .card-header h2 { font-size: 1.1rem; font-weight: 900; display: flex; align-items: center; gap: 0.5rem; color: #0f172a; }
+
+    .hint { font-size: 0.82rem; color: var(--muted); font-weight: 500; }
+    .mb-2 { margin-bottom: 0.65rem; }
+    .text-success { color: var(--success); }
+
+    .pill {
+      background: #dbeafe;
+      color: #1e40af;
+      padding: 0.25rem 0.8rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 800;
+    }
+
+    /* Filter Box inside Deputy Form */
+    .filter-box {
+      background: #f0f9ff;
+      border: 1.5px solid #bae6fd;
+      border-radius: 10px;
+      padding: 1rem;
+      margin-bottom: 1.1rem;
+    }
+
+    .filter-box-title {
+      font-size: 0.88rem;
+      color: #0369a1;
+      font-weight: 900;
+      margin-bottom: 0.7rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.95rem;
+      margin-bottom: 0.9rem;
+    }
+
+    @media (max-width: 600px) {
+      .form-row { grid-template-columns: 1fr; }
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .form-group label {
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: #1e293b;
+    }
+
+    input, select {
+      padding: 0.62rem 0.85rem;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      outline: none;
+      background: #fff;
+      color: #0f172a;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      width: 100%;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--primary-light);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+
+    /* Buttons */
+    .btn {
+      padding: 0.62rem 1.15rem;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      transition: all 0.2s;
+    }
+
+    .btn-primary { background: var(--primary-light); color: #fff; }
+    .btn-primary:hover { background: var(--primary); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover { background: #166534; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover { background: #991b1b; }
+    .btn-secondary { background: #64748b; color: #fff; }
+    .btn-secondary:hover { background: #475569; }
+    .btn-outline { background: #fff; border: 1.5px solid #cbd5e1; color: var(--text); }
+    .btn-outline:hover { background: #f8fafc; }
+    .btn-block { width: 100%; margin-top: 0.5rem; padding: 0.78rem; font-size: 0.98rem; }
+    .btn-sm { padding: 0.42rem 0.78rem; font-size: 0.82rem; }
+
+    /* Request List */
+    .request-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      max-height: 580px;
+      overflow-y: auto;
+    }
+
+    .req-item {
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 0.85rem;
+      background: #f8fafc;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .req-item h4 { font-size: 0.96rem; font-weight: 900; color: #0f172a; }
+    .req-item p { font-size: 0.82rem; color: var(--muted); font-weight: 600; margin-top: 0.15rem; }
+
+    .status-badge {
+      padding: 0.24rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .status-pending { background: #fef3c7; color: #b45309; }
+    .status-approved { background: #dcfce7; color: #15803d; }
+    .status-rejected { background: #fee2e2; color: #b91c1c; }
+
+    /* Admin Tab */
+    .admin-banner {
+      background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+      color: #fff;
+      padding: 1.25rem 1.6rem;
+      border-radius: var(--radius);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 1.35rem;
+      box-shadow: var(--shadow);
+    }
+
+    .admin-banner h2 { font-size: 1.18rem; font-weight: 900; }
+    .admin-banner p { font-weight: 600; font-size: 0.9rem; opacity: 0.95; }
+
+    .admin-quick-stats { display: flex; gap: 0.85rem; }
+    .mini-stat {
+      background: rgba(255,255,255,0.16);
+      padding: 0.55rem 1.1rem;
+      border-radius: 10px;
+      text-align: center;
+    }
+    .mini-stat span { display: block; font-size: 1.4rem; font-weight: 900; }
+    .mini-stat small { font-size: 0.78rem; font-weight: 700; }
+
+    .section-title { font-size: 1.05rem; font-weight: 900; margin-bottom: 0.9rem; color: #1e293b; }
+    .mt-4 { margin-top: 1.85rem; }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 1.1rem;
+    }
+
+    .admin-card {
+      background: #fff;
+      border-radius: var(--radius);
+      padding: 1.15rem;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      border-right: 5px solid #d97706;
+    }
+    .admin-card.approved { border-right-color: var(--success); }
+    .admin-card.rejected { border-right-color: var(--danger); }
+
+    .admin-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 0.7rem;
+    }
+    .admin-card-top h4 { font-size: 1.02rem; font-weight: 900; }
+
+    .admin-card-details {
+      font-size: 0.86rem;
+      color: #334155;
+      display: grid;
+      gap: 0.35rem;
+      margin-bottom: 0.9rem;
+      background: #f8fafc;
+      padding: 0.7rem;
+      border-radius: 8px;
+      font-weight: 600;
+    }
+
+    .admin-card-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+    /* Reports & Stats */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.35rem;
+    }
+
+    .stat-card {
+      background: #fff;
+      padding: 1.15rem;
+      border-radius: var(--radius);
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+    }
+
+    .stat-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.35rem;
+    }
+    .stat-icon.blue { background: #dbeafe; color: #1d4ed8; }
+    .stat-icon.green { background: #dcfce7; color: #15803d; }
+    .stat-icon.amber { background: #fef3c7; color: #b45309; }
+    .stat-icon.red { background: #fee2e2; color: #b91c1c; }
+
+    .stat-card h3 { font-size: 1.55rem; font-weight: 900; }
+    .stat-card p { font-size: 0.84rem; color: var(--muted); font-weight: 700; }
+
+    .toolbar { display: flex; gap: 0.55rem; flex-wrap: wrap; }
+    .toolbar input, .toolbar select { width: auto; min-width: 155px; }
+    .table-responsive { overflow-x: auto; }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+    .data-table th, .data-table td {
+      padding: 0.7rem 0.75rem;
+      text-align: center;
+      border-bottom: 1px solid #e2e8f0;
+      font-weight: 700;
+    }
+    .data-table th { background: #f8fafc; font-weight: 900; color: #1e293b; }
+    .data-table tr:hover { background: #f8fafc; }
+
+    /* Modals */
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.68);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 0.85rem;
+      overflow-y: auto;
+    }
+    .modal.open { display: flex; }
+
+    .modal-content {
+      background: #fff;
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 640px;
+      padding: 1.35rem;
+      box-shadow: 0 22px 45px rgba(0,0,0,0.24);
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+
+    .report-modal-box { max-width: 920px; }
+
+    .permit-preview-wrapper {
+      background: #f1f5f9;
+      padding: 0.85rem;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+    }
+
+    .settings-modal-box { max-width: 680px; }
+
+    .settings-section {
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+      background: #fafafa;
+    }
+
+    .settings-section h4 {
+      font-size: 0.96rem;
+      font-weight: 900;
+      margin-bottom: 0.7rem;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .excel-box {
+      background: #f0fdf4;
+      border-color: #bbf7d0;
+    }
+
+    .excel-actions {
+      display: flex;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+    }
+
+    .db-status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-size: 0.84rem;
+      padding-top: 0.6rem;
+      border-top: 1px dashed #86efac;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1.5px solid #e2e8f0;
+      padding-bottom: 0.65rem;
+      margin-bottom: 0.9rem;
+    }
+    .modal-header h3 { font-size: 1.04rem; font-weight: 900; display: flex; align-items: center; gap: 0.45rem; }
+
+    .close-btn {
+      background: none;
+      border: none;
+      font-size: 1.65rem;
+      cursor: pointer;
+      color: var(--muted);
+      line-height: 1;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.55rem;
+      margin-top: 1rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    .flex-gap { display: flex; gap: 0.55rem; flex-wrap: wrap; }
+
+    /* Toast */
+    .toast-container {
+      position: fixed;
+      bottom: 1.25rem;
+      left: 1.25rem;
+      z-index: 300;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+    .toast {
+      background: #0f172a;
+      color: #fff;
+      padding: 0.8rem 1.2rem;
+      border-radius: 10px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.22);
+      font-size: 0.88rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      border-right: 4px solid #38bdf8;
+    }
+
+    /* =========================================================
+       OFFICIAL ORNAMENTAL DOUBLE FRAME & UNIFIED HEADER (PERMIT & STATS)
+       ========================================================= */
+    .official-doc-frame {
+      position: relative;
+      background: #ffffff;
+      border: 3px double #0f766e;
+      outline: 1.5px solid #1e3a8a;
+      outline-offset: -7px;
+      border-radius: 8px;
+      padding: 1.15rem 1.3rem;
+      color: #0f172a;
+      margin: 0 auto;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
+    }
+
+    .official-doc-frame.compact-permit {
+      max-width: 158mm;
+      padding: 0.9rem 1.05rem;
+    }
+
+    .official-doc-frame.full-report {
+      max-width: 100%;
+      padding: 1.25rem 1.45rem;
+    }
+
+    .corner-ornament {
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      border-color: #0f766e;
+      border-style: solid;
+      pointer-events: none;
+    }
+    .corner-tl { top: 4px; left: 4px; border-width: 2.5px 0 0 2.5px; }
+    .corner-tr { top: 4px; right: 4px; border-width: 2.5px 2.5px 0 0; }
+    .corner-bl { bottom: 4px; left: 4px; border-width: 0 0 2.5px 2.5px; }
+    .corner-br { bottom: 4px; right: 4px; border-width: 0 2.5px 2.5px 0; }
+
+    /* Unified Header with Centered Ministry Logo */
+    .unified-official-header {
+      display: grid;
+      grid-template-columns: 1.25fr auto 1.25fr;
+      align-items: center;
+      gap: 0.75rem;
+      border-bottom: 2px solid #0f766e;
+      padding-bottom: 0.65rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .header-right-info {
+      text-align: right;
+      font-size: 0.78rem;
+      line-height: 1.48;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .header-center-logo {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .header-center-logo img {
+      height: 54px;
+      width: auto;
+      object-fit: contain;
+    }
+
+    .header-left-info {
+      text-align: left;
+      font-size: 0.78rem;
+      line-height: 1.48;
+      font-weight: 800;
+      color: #1e3a8a;
+    }
+
+    .doc-banner-title {
+      text-align: center;
+      background: linear-gradient(90deg, #f0fdfa 0%, #e0f2fe 50%, #f0fdfa 100%);
+      padding: 0.38rem 0.75rem;
+      border-radius: 6px;
+      font-weight: 900;
+      font-size: 0.96rem;
+      margin-bottom: 0.75rem;
+      border: 1.5px solid #0f766e;
+      color: #0f172a;
+      letter-spacing: 0.2px;
+    }
+
+    /* Permit Table */
+    .permit-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 0.6rem;
+      font-size: 0.8rem;
+    }
+
+    .permit-table td {
+      border: 1px solid #94a3b8;
+      padding: 0.36rem 0.55rem;
+      font-weight: 700;
+    }
+
+    .permit-table td.lbl {
+      background: #f1f5f9;
+      font-weight: 900;
+      width: 22%;
+      color: #1e3a8a;
+    }
+
+    .permit-notes-line {
+      font-size: 0.78rem;
+      background: #f8fafc;
+      padding: 0.38rem 0.6rem;
+      border: 1px dashed #64748b;
+      border-radius: 5px;
+      margin-bottom: 0.65rem;
+      font-weight: 700;
+    }
+
+    .permit-signatures {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.75rem;
+      text-align: center;
+      padding-top: 0.55rem;
+      border-top: 1.5px solid #cbd5e1;
+      font-size: 0.78rem;
+    }
+
+    .permit-signatures strong { color: #0f766e; font-weight: 900; }
+
+    .sig-box {
+      height: 28px;
+      border-bottom: 1px dashed #475569;
+      margin: 0.2rem 0.5rem;
+    }
+
+    /* Report Summary Strip inside Framed Report */
+    .report-summary-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.6rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .rep-sum-box {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 0.45rem;
+      text-align: center;
+      background: #f8fafc;
+    }
+
+    .rep-sum-box strong {
+      display: block;
+      font-size: 1.1rem;
+      font-weight: 900;
+      color: #1e3a8a;
+    }
+
+    .rep-sum-box span {
+      font-size: 0.76rem;
+      color: #334155;
+      font-weight: 800;
+    }
+
+    .report-print-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .report-print-table th, .report-print-table td {
+      border: 1px solid #64748b;
+      padding: 0.38rem 0.45rem;
+      text-align: center;
+      font-weight: 700;
+    }
+
+    .report-print-table th {
+      background: #0f766e;
+      color: #ffffff;
+      font-weight: 900;
+    }
+
+    .report-print-table tr:nth-child(even) {
+      background: #f8fafc;
+    }
+
+    .report-footer-sigs {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 1rem;
+      padding-top: 0.65rem;
+      border-top: 1.5px solid #cbd5e1;
+      font-size: 0.84rem;
+      font-weight: 800;
+    }
+
+    /* Print Rules */
+    .print-only { display: none; }
+
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 8mm;
+      }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      body { background: #fff; margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+      .official-doc-frame.compact-permit {
+        max-width: 100%;
+        width: 100%;
+        box-shadow: none;
+        page-break-inside: avoid;
+      }
+
+      .official-doc-frame.full-report {
+        box-shadow: none;
+        width: 100%;
+      }
+    }
+  </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body>
+  <!-- =========================================================
+       LOGIN & ROLE GATEWAY
+       ========================================================= -->
+  <div id="login-overlay" class="login-overlay no-print">
+    <div class="login-card">
+      <div class="login-header">
+        <img src="https://imgg.io/images/2026/10/08/3a569384448cf40c2b220b57f6fb5653.png" alt="شعار وزارة التعليم" onerror="this.style.display='none'" />
+        <h2>بوابة نظام استئذان الطلاب</h2>
+        <p>دخول آمن بصلاحيات مستقلة لكل مستخدم وخصوصية كاملة لبيانات المدرسة</p>
+      </div>
 
-    <!-- ========================================================= -->
-    <!-- 1. الشريط العلوي الثابت (Navbar) -->
-    <!-- ========================================================= -->
-    <header class="bg-gradient-to-l from-slate-900 via-blue-950 to-slate-900 text-white shadow-lg sticky top-0 z-40 border-b border-blue-800/50 no-print">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3">
-            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-                
-                <!-- الشعار واسم النظام والمدرسة -->
-                <div class="flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div class="w-11 h-11 rounded-xl bg-blue-600/30 border border-blue-400/40 flex items-center justify-center text-blue-300 shrink-0">
-                            <i class="fa-solid fa-school-circle-check text-2xl"></i>
-                        </div>
-                        <div>
-                            <h1 class="text-base sm:text-lg font-black text-white leading-tight">
-                                نظام إدارة استئذان الطلاب الذكي
-                            </h1>
-                            <p id="header-school-name" class="text-xs sm:text-sm text-blue-200 font-bold mt-0.5">
-                                مدرسة المغيرة بن شعبة المتوسطة والثانوية
-                            </p>
-                        </div>
-                    </div>
-
-                    <!-- الساعة وزر الإعدادات للجوال -->
-                    <div class="flex lg:hidden items-center gap-2">
-                        <button onclick="openSettingsModal()" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700" title="الإعدادات والطلاب">
-                            <i class="fa-solid fa-gear"></i>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- أزرار التبديل بين الأدوار -->
-                <div class="bg-slate-800/90 p-1 rounded-xl border border-slate-700 flex items-center gap-1 overflow-x-auto">
-                    <button onclick="switchTab('deputy')" id="tab-btn-deputy" class="nav-tab flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-extrabold transition bg-blue-600 text-white shadow">
-                        <i class="fa-solid fa-user-tie"></i>
-                        <span>حساب الوكيل</span>
-                    </button>
-
-                    <button onclick="switchTab('admin')" id="tab-btn-admin" class="nav-tab flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-extrabold transition text-slate-300 hover:text-white hover:bg-slate-700/70">
-                        <i class="fa-solid fa-shield-halved"></i>
-                        <span>الموظف الإداري</span>
-                        <span id="nav-pending-badge" class="hidden bg-amber-400 text-slate-950 text-xs font-black px-2 py-0.5 rounded-full animate-bounce">0</span>
-                    </button>
-
-                    <button onclick="switchTab('reports')" id="tab-btn-reports" class="nav-tab flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-extrabold transition text-slate-300 hover:text-white hover:bg-slate-700/70">
-                        <i class="fa-solid fa-chart-pie"></i>
-                        <span>الإحصائيات والتقارير</span>
-                    </button>
-                </div>
-
-                <!-- الإعدادات والساعة لسطح المكتب -->
-                <div class="hidden lg:flex items-center gap-2.5">
-                    <button onclick="openSettingsModal()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-extrabold border border-slate-700 flex items-center gap-2 transition">
-                        <i class="fa-solid fa-gear text-blue-400"></i>
-                        <span>الإعدادات واستيراد الطلاب</span>
-                    </button>
-                    <div id="live-clock" class="px-3.5 py-2 rounded-xl bg-slate-950/70 border border-slate-800 text-blue-300 text-sm font-black tracking-wide" dir="ltr">
-                        --:--:--
-                    </div>
-                </div>
-            </div>
+      <div class="role-select-cards">
+        <div class="role-choice active" id="choice-deputy" onclick="selectLoginRole('deputy')">
+          <i class="fa-solid fa-user-tie"></i>
+          <span>حساب الوكيل</span>
+          <small>تسجيل الاستئذان ومتابعة الحالة</small>
         </div>
-    </header>
-
-    <!-- حاوية التنبيهات العائمة (Toasts) -->
-    <div id="toast-container" class="fixed bottom-4 left-4 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0 no-print"></div>
-
-    <!-- ========================================================= -->
-    <!-- المحتوى الرئيسي للتطبيق -->
-    <!-- ========================================================= -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 no-print">
-
-        <!-- ===================================================== -->
-        <!-- التبويب الأول: واجهة حساب الوكيل -->
-        <!-- ===================================================== -->
-        <section id="view-deputy" class="space-y-6">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                
-                <!-- نموذج تسجيل طلب استئذان جديد (7 أعمدة) -->
-                <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                    <div class="bg-slate-50 border-b border-slate-200 px-5 py-4 flex flex-wrap items-center justify-between gap-2">
-                        <h2 class="text-base sm:text-lg font-black text-slate-800 flex items-center gap-2">
-                            <i class="fa-solid fa-file-circle-plus text-blue-600 text-xl"></i>
-                            <span>تسجيل طلب استئذان طالب جديد</span>
-                        </h2>
-                        <span id="students-count-pill" class="text-xs font-extrabold bg-blue-100 text-blue-800 px-3 py-1 rounded-full">
-                            0 طالب مسجل
-                        </span>
-                    </div>
-
-                    <form id="leave-form" onsubmit="handleCreateLeaveRequest(event)" class="p-5 sm:p-6 space-y-5">
-                        
-                        <!-- القسم 1: التصفية المتدرجة (الصف -> الفصل -> الطالب) -->
-                        <div class="bg-blue-50/80 border-2 border-blue-200 rounded-xl p-4 space-y-4">
-                            <div class="flex items-center justify-between">
-                                <span class="text-sm font-black text-blue-900 flex items-center gap-2">
-                                    <i class="fa-solid fa-filter text-blue-600"></i>
-                                    1. اختر الصف والفصل لعرض الطلاب مباشرة
-                                </span>
-                                <button type="button" onclick="openSettingsModal()" class="text-xs font-extrabold text-blue-700 hover:underline">
-                                    + استيراد طلاب من Excel
-                                </button>
-                            </div>
-
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                                <!-- الصف الدراسي -->
-                                <div>
-                                    <label class="block text-xs sm:text-sm font-extrabold text-slate-800 mb-1">الصف الدراسي <span class="text-red-600">*</span></label>
-                                    <select id="select-grade" required onchange="handleGradeChange()"
-                                        class="w-full px-3.5 py-2.5 bg-white border-2 border-slate-300 rounded-xl text-sm focus:border-blue-600 outline-none transition">
-                                        <option value="">-- اختر الصف --</option>
-                                    </select>
-                                </div>
-
-                                <!-- الفصل / الشعبة -->
-                                <div>
-                                    <label class="block text-xs sm:text-sm font-extrabold text-slate-800 mb-1">الفصل / الشعبة <span class="text-red-600">*</span></label>
-                                    <select id="select-class" required onchange="handleClassChange()"
-                                        class="w-full px-3.5 py-2.5 bg-white border-2 border-slate-300 rounded-xl text-sm focus:border-blue-600 outline-none transition">
-                                        <option value="">-- اختر الفصل --</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <!-- قائمة طلاب الفصل -->
-                            <div>
-                                <label class="block text-xs sm:text-sm font-extrabold text-slate-800 mb-1">اختر اسم الطالب من القائمة (أو اكتب بياناته بالأسفل)</label>
-                                <select id="select-student" onchange="handleStudentPick()"
-                                    class="w-full px-3.5 py-2.5 bg-white border-2 border-blue-300 rounded-xl text-sm focus:border-blue-600 outline-none transition">
-                                    <option value="">-- اختر الصف والفصل أولاً لعرض طلاب الفصل --</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <!-- القسم 2: بيانات الطالب وولي الأمر (تُعبأ تلقائياً وقابلة للتعديل) -->
-                        <div class="space-y-4">
-                            <div class="text-xs font-extrabold text-slate-500 border-b border-slate-100 pb-1">
-                                2. بيانات الطالب والمستلم (تُعبأ تلقائياً عند اختيار الطالب ويمكن تعديلها)
-                            </div>
-
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                                <!-- اسم الطالب الرباعي -->
-                                <div class="sm:col-span-2">
-                                    <label class="block text-xs sm:text-sm font-extrabold text-slate-800 mb-1">اسم الطالب الرباعي <span class="text-red-600">*</span></label>
-                                    <input type="text" id="input-student-name" required placeholder="اسم الطالب الرباعي"
-                                        class="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-300 rounded-xl text-sm focus:bg-white focus:border-blue-600 outline-none transition">
-                                </div>
-
-                                <!-- الرقم الأكاديمي فقط -->
-                                <div>
-                                    <label class="block text-xs sm:text-sm font-extrabold text-slate-800 mb-1">الرقم الأكاديمي <span class="text-red-600">*</span></label>
-                                    <input type="text" id="input-academic-id" required placeholder="مثال: 4470101"
-                                        class="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-300 rounded-xl text-sm focus:bg-white focus:border-blue-600 outline-none transition">
-                                </div>
-                            </div>
-
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                                <!-- اسم ولي الأمر المستلم (قابل للتعديل) -->
-                                <div>
-                                    <label class="block text-xs sm:text-sm font-extrabold text-slate-800 mb-1">اسم ولي الأمر المستلم (قابل للتعديل) <span class="text-red-600">*</span></label>
-                                    <input type="text" id="input-guardian-name" required placeholder="اسم ولي الأمر الحاضر للاستلام"
-                                        class="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-300 rounded-xl text-sm focus:bg-white focus:border-blue-600 outline-none transition">
-                                </div>
-
-                                <!-- صلة القرابة -->
-                                <div>
-                                    <label class="block text-xs sm:text-sm font-extrabold text-slate-800 mb-1">صلة القرابة <span class="text-red-600">*</span></label>
-                                    <select id="input-relation" required
-                                        class="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-300 rounded-xl text-sm focus:bg-white focus:border-blue-600 outline-none transition">
-                                        <option value="الأب">الأب</option>
-                                        <option value="الأخ الأكبر">الأخ الأكبر</option>
-                                        <option value="العم">العم</option>
-                                        <option value="الخال">الخال</option>
-                                        <option value="الجد">الجد</option>
-                                        <option value="الأم">الأم</option>
-                                        <option value="مفوض رسمي">مفوض رسمي</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                                <!-- رقم جوال ولي الأمر -->
-                                <div>
-                                    <label class="block text-xs sm:text-sm font-extrabold text-slate-800 mb-1">رقم جوال ولي الأمر <span class="text-red-600">*</span></label>
-                                    <input type="tel" id="input-guardian-phone" required placeholder="05XXXXXXXX"
-                                        class="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-300 rounded-xl text-sm text-left focus:bg-white focus:border-blue-600 outline-none transition" dir="ltr">
-                                </div>
-
-                                <!-- سبب الاستئذان -->
-                                <div>
-                                    <label class="block text-xs sm:text-sm font-extrabold text-slate-800 mb-1">سبب الاستئذان <span class="text-red-600">*</span></label>
-                                    <select id="input-reason" required
-                                        class="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-300 rounded-xl text-sm focus:bg-white focus:border-blue-600 outline-none transition">
-                                        <option value="موعد طبي / مستشفى">موعد طبي / مستشفى</option>
-                                        <option value="ظرف عائلي طارئ">ظرف عائلي طارئ</option>
-                                        <option value="مراجعة جهة حكومية">مراجعة جهة حكومية</option>
-                                        <option value="وعكة صحية داخل المدرسة">وعكة صحية داخل المدرسة</option>
-                                        <option value="أخرى">أخرى</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                                <!-- اسم الوكيل المصرّح -->
-                                <div>
-                                    <label class="block text-xs sm:text-sm font-extrabold text-slate-800 mb-1">اسم الوكيل المصرّح <span class="text-red-600">*</span></label>
-                                    <input type="text" id="input-deputy-name" required
-                                        class="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-300 rounded-xl text-sm focus:bg-white focus:border-blue-600 outline-none transition">
-                                </div>
-
-                                <!-- ملاحظات الوكيل -->
-                                <div>
-                                    <label class="block text-xs sm:text-sm font-extrabold text-slate-800 mb-1">ملاحظات الوكيل (اختياري)</label>
-                                    <input type="text" id="input-deputy-notes" placeholder="تم التواصل مع ولي الأمر..."
-                                        class="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-300 rounded-xl text-sm focus:bg-white focus:border-blue-600 outline-none transition">
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="pt-2">
-                            <button type="submit" class="w-full py-3.5 px-6 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-black text-base shadow-md shadow-blue-700/20 flex items-center justify-center gap-2 transition active:scale-[0.99]">
-                                <i class="fa-solid fa-paper-plane"></i>
-                                <span>اعتماد الوكيل وإرسال الطلب للموظف الإداري</span>
-                            </button>
-                        </div>
-                    </form>
-                </div>
-
-                <!-- قائمة متابعة طلبات اليوم (5 أعمدة) -->
-                <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
-                    <div class="bg-slate-50 border-b border-slate-200 px-5 py-4 flex items-center justify-between">
-                        <h3 class="text-base font-black text-slate-800 flex items-center gap-2">
-                            <i class="fa-solid fa-clock-rotate-left text-blue-600"></i>
-                            <span>متابعة طلبات استئذان اليوم</span>
-                        </h3>
-                        <span id="deputy-today-pill" class="text-xs font-extrabold bg-slate-200 text-slate-800 px-3 py-1 rounded-full">
-                            0 طلبات
-                        </span>
-                    </div>
-
-                    <div id="deputy-today-list" class="p-4 space-y-3 max-h-[620px] overflow-y-auto">
-                        <!-- يتم حقن البطاقات هنا -->
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ===================================================== -->
-        <!-- التبويب الثاني: شاشة الموظف الإداري (البوابة) -->
-        <!-- ===================================================== -->
-        <section id="view-admin" class="hidden space-y-6">
-            <!-- شريط معلومات الموظف الإداري والإحصائيات الفورية -->
-            <div class="bg-gradient-to-l from-teal-900 to-emerald-800 text-white rounded-2xl p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div class="flex items-center gap-4">
-                    <div class="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center text-2xl shrink-0">
-                        <i class="fa-solid fa-door-open"></i>
-                    </div>
-                    <div>
-                        <h2 class="text-lg sm:text-xl font-black">شاشة الموظف الإداري وبوابة الخروج</h2>
-                        <p class="text-sm text-emerald-100 mt-0.5 flex flex-wrap items-center gap-2">
-                            <span>الموظف الإداري المناوب:</span>
-                            <span id="admin-banner-name" class="bg-white/20 px-2.5 py-0.5 rounded-lg font-black text-white">أ. تركي محمد بالحارث</span>
-                            <button onclick="openSettingsModal()" class="text-xs underline text-emerald-200 hover:text-white">(تعديل الاسم)</button>
-                        </p>
-                    </div>
-                </div>
-
-                <div class="flex items-center gap-3">
-                    <div class="bg-white/15 backdrop-blur-sm px-4 py-2.5 rounded-xl text-center min-w-[100px]">
-                        <span id="admin-pending-count" class="block text-2xl font-black text-amber-300">0</span>
-                        <span class="text-xs font-bold text-white">بانتظار الاعتماد</span>
-                    </div>
-                    <div class="bg-white/15 backdrop-blur-sm px-4 py-2.5 rounded-xl text-center min-w-[100px]">
-                        <span id="admin-approved-count" class="block text-2xl font-black text-emerald-300">0</span>
-                        <span class="text-xs font-bold text-white">تم السماح بالخروج</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- الطلبات الواردة بانتظار الاعتماد -->
-            <div>
-                <h3 class="text-base sm:text-lg font-black text-slate-800 mb-3.5 flex items-center gap-2">
-                    <span class="w-3 h-3 rounded-full bg-amber-500 animate-ping"></span>
-                    <span>طلبات الاستئذان الواردة بانتظار السماح بالخروج</span>
-                </h3>
-                <div id="admin-pending-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    <!-- بطاقات الطلبات المعلقة -->
-                </div>
-            </div>
-
-            <!-- الطلبات المعالجة اليوم -->
-            <div class="pt-4 border-t border-slate-200">
-                <h3 class="text-base sm:text-lg font-black text-slate-800 mb-3.5 flex items-center gap-2">
-                    <i class="fa-solid fa-check-double text-emerald-600"></i>
-                    <span>الطلبات المعتمدة والمرفوضة اليوم</span>
-                </h3>
-                <div id="admin-processed-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    <!-- بطاقات الطلبات المعالجة -->
-                </div>
-            </div>
-        </section>
-
-        <!-- ===================================================== -->
-        <!-- التبويب الثالث: الإحصائيات والتقارير وتصدير Excel -->
-        <!-- ===================================================== -->
-        <section id="view-reports" class="hidden space-y-6">
-            <!-- بطاقات الإحصائيات -->
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex items-center gap-3.5">
-                    <div class="w-12 h-12 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-xl shrink-0">
-                        <i class="fa-solid fa-folder-open"></i>
-                    </div>
-                    <div>
-                        <div id="stat-total" class="text-2xl sm:text-3xl font-black text-slate-800">0</div>
-                        <div class="text-xs sm:text-sm font-bold text-slate-500">إجمالي الطلبات</div>
-                    </div>
-                </div>
-
-                <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex items-center gap-3.5">
-                    <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl shrink-0">
-                        <i class="fa-solid fa-circle-check"></i>
-                    </div>
-                    <div>
-                        <div id="stat-approved" class="text-2xl sm:text-3xl font-black text-emerald-700">0</div>
-                        <div class="text-xs sm:text-sm font-bold text-slate-500">تم السماح بالخروج</div>
-                    </div>
-                </div>
-
-                <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex items-center gap-3.5">
-                    <div class="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl shrink-0">
-                        <i class="fa-solid fa-hourglass-half"></i>
-                    </div>
-                    <div>
-                        <div id="stat-pending" class="text-2xl sm:text-3xl font-black text-amber-600">0</div>
-                        <div class="text-xs sm:text-sm font-bold text-slate-500">بانتظار البوابة</div>
-                    </div>
-                </div>
-
-                <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex items-center gap-3.5">
-                    <div class="w-12 h-12 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center text-xl shrink-0">
-                        <i class="fa-solid fa-circle-xmark"></i>
-                    </div>
-                    <div>
-                        <div id="stat-rejected" class="text-2xl sm:text-3xl font-black text-rose-600">0</div>
-                        <div class="text-xs sm:text-sm font-bold text-slate-500">مرفوضة</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- جدول السجل الشامل وأدوات التصدير والطباعة -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div class="p-5 border-b border-slate-200 space-y-4">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <h2 class="text-base sm:text-lg font-black text-slate-800 flex items-center gap-2">
-                            <i class="fa-solid fa-table-list text-blue-600"></i>
-                            <span>سجل الاستئذان المفصل والتقارير</span>
-                        </h2>
-
-                        <div class="flex flex-wrap items-center gap-2.5">
-                            <button onclick="exportRecordsToExcel()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold shadow-sm flex items-center gap-2 transition">
-                                <i class="fa-solid fa-file-excel"></i>
-                                <span>تصدير إلى Excel</span>
-                            </button>
-                            <button onclick="printDetailedReport()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-extrabold shadow-sm flex items-center gap-2 transition">
-                                <i class="fa-solid fa-print"></i>
-                                <span>طباعة تقرير مفصل</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- أدوات البحث والتصفية -->
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <input type="text" id="filter-search" oninput="renderReportsTable()" placeholder="بحث باسم الطالب، الرقم الأكاديمي، أو ولي الأمر..."
-                            class="w-full px-3.5 py-2 bg-slate-50 border-2 border-slate-300 rounded-xl text-sm focus:bg-white focus:border-blue-600 outline-none">
-
-                        <select id="filter-status" onchange="renderReportsTable()"
-                            class="w-full px-3.5 py-2 bg-slate-50 border-2 border-slate-300 rounded-xl text-sm focus:bg-white focus:border-blue-600 outline-none">
-                            <option value="all">جميع الحالات</option>
-                            <option value="approved">تم الخروج (معتمد)</option>
-                            <option value="pending">بانتظار الاعتماد</option>
-                            <option value="rejected">مرفوض</option>
-                        </select>
-
-                        <input type="date" id="filter-date" onchange="renderReportsTable()"
-                            class="w-full px-3.5 py-2 bg-slate-50 border-2 border-slate-300 rounded-xl text-sm focus:bg-white focus:border-blue-600 outline-none">
-                    </div>
-                </div>
-
-                <div class="overflow-x-auto">
-                    <table class="w-full text-center border-collapse">
-                        <thead>
-                            <tr class="bg-slate-100 text-slate-800 text-xs sm:text-sm font-black border-b border-slate-200">
-                                <th class="py-3 px-3">#</th>
-                                <th class="py-3 px-3">التاريخ</th>
-                                <th class="py-3 px-3">الرقم الأكاديمي</th>
-                                <th class="py-3 px-3 text-right">اسم الطالب</th>
-                                <th class="py-3 px-3">الصف والفصل</th>
-                                <th class="py-3 px-3">سبب الاستئذان</th>
-                                <th class="py-3 px-3">الوكيل</th>
-                                <th class="py-3 px-3">المستلم وصلته</th>
-                                <th class="py-3 px-3">وقت الخروج</th>
-                                <th class="py-3 px-3">الموظف الإداري</th>
-                                <th class="py-3 px-3">الحالة</th>
-                                <th class="py-3 px-3">التصريح</th>
-                            </tr>
-                        </thead>
-                        <tbody id="reports-tbody" class="divide-y divide-slate-200 text-xs sm:text-sm font-bold text-slate-700">
-                            <!-- الصفوف -->
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-    </main>
-
-    <!-- ========================================================= -->
-    <!-- نافذة معاينة تصريح الخروج المدمج (Modal) -->
-    <!-- ========================================================= -->
-    <div id="permit-modal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto no-print">
-        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden my-4">
-            <div class="bg-slate-800 text-white px-5 py-3 flex items-center justify-between">
-                <h3 class="text-sm sm:text-base font-black flex items-center gap-2">
-                    <i class="fa-solid fa-print text-blue-400"></i>
-                    <span>معاينة تصريح الخروج الرسمي بالبرواز وشعار الوزارة</span>
-                </h3>
-                <button onclick="closePermitModal()" class="text-slate-300 hover:text-white text-xl leading-none">&times;</button>
-            </div>
-
-            <div id="permit-preview-box" class="p-4 sm:p-5 bg-slate-100">
-                <!-- محتوى التصريح المدمج يُحقن هنا -->
-            </div>
-
-            <div class="bg-white border-t border-slate-200 px-5 py-3 flex items-center justify-end gap-2.5">
-                <button onclick="closePermitModal()" class="px-4 py-2 rounded-xl border-2 border-slate-300 text-slate-700 text-sm font-extrabold hover:bg-slate-50">
-                    إغلاق
-                </button>
-                <button onclick="triggerPermitPrint()" class="px-5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-black shadow flex items-center gap-2">
-                    <i class="fa-solid fa-print"></i>
-                    <span>طباعة التصريح الآن</span>
-                </button>
-            </div>
+        <div class="role-choice" id="choice-admin" onclick="selectLoginRole('admin')">
+          <i class="fa-solid fa-shield-halved"></i>
+          <span>الموظف الإداري</span>
+          <small>اعتماد الخروج والتقارير</small>
         </div>
+      </div>
+
+      <form onsubmit="handleLogin(event)">
+        <div class="form-group mb-2">
+          <label><i class="fa-solid fa-school"></i> رمز المدرسة الخاص (لعزل البيانات بين المدارس)</label>
+          <input type="text" id="login-school-code" required placeholder="مثال: NAJRAN-101" value="NAJRAN-101" />
+        </div>
+
+        <div class="form-group mb-2">
+          <label><i class="fa-solid fa-id-badge"></i> اسم المستخدم (الوكيل أو الموظف الإداري)</label>
+          <input type="text" id="login-user-name" required placeholder="اكتب اسمك الكامل..." />
+        </div>
+
+        <div class="form-group mb-2">
+          <label><i class="fa-solid fa-key"></i> رمز الدخول السري (PIN)</label>
+          <input type="password" id="login-pin" required placeholder="أدخل رمز الصلاحية..." />
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">
+          <i class="fa-solid fa-right-to-bracket"></i> تسجيل الدخول للنظام
+        </button>
+      </form>
+
+      <div class="login-hint-box">
+        <strong>رموز الدخول الافتراضية (قابلة للتغيير من الإعدادات):</strong><br/>
+        • رمز دخول <strong>الوكيل</strong>: <code>1111</code> | رمز دخول <strong>الموظف الإداري</strong>: <code>2222</code><br/>
+        • كل مدرسة لها مساحة بيانات مستقلة تماماً حسب <strong>رمز المدرسة</strong>.
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Navbar -->
+  <header class="navbar no-print">
+    <div class="brand">
+      <div class="brand-icon">
+        <img src="https://imgg.io/images/2026/10/08/3a569384448cf40c2b220b57f6fb5653.png" alt="شعار الوزارة" onerror="this.style.display='none'" />
+      </div>
+      <div>
+        <h1>نظام استئذان الطلاب الذكي</h1>
+        <span id="school-subtitle">مدرسة المغيرة بن شعبة المتوسطة والثانوية - إدارة تعليم نجران</span>
+      </div>
     </div>
 
-    <!-- ========================================================= -->
-    <!-- نافذة معاينة تقرير الإحصائيات المفصل قبل الطباعة (Modal) -->
-    <!-- ========================================================= -->
-    <div id="report-modal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto no-print">
-        <div class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl overflow-hidden my-4">
-            <div class="bg-slate-900 text-white px-5 py-3 flex items-center justify-between">
-                <h3 class="text-sm sm:text-base font-black flex items-center gap-2">
-                    <i class="fa-solid fa-file-invoice text-emerald-400"></i>
-                    <span>معاينة تقرير الإحصائيات المفصل الرسمي (A4)</span>
-                </h3>
-                <button onclick="closeReportModal()" class="text-slate-300 hover:text-white text-xl leading-none">&times;</button>
-            </div>
-
-            <div id="report-preview-box" class="p-4 sm:p-6 bg-slate-100 max-h-[76vh] overflow-y-auto">
-                <!-- محتوى التقرير الرسمي بالبرواز والترويسة يُحقن هنا -->
-            </div>
-
-            <div class="bg-white border-t border-slate-200 px-5 py-3 flex items-center justify-end gap-2.5">
-                <button onclick="closeReportModal()" class="px-4 py-2 rounded-xl border-2 border-slate-300 text-slate-700 text-sm font-extrabold hover:bg-slate-50">
-                    إغلاق
-                </button>
-                <button onclick="triggerReportPrint()" class="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-black shadow flex items-center gap-2">
-                    <i class="fa-solid fa-print"></i>
-                    <span>طباعة التقرير الرسمي الآن</span>
-                </button>
-            </div>
-        </div>
+    <div class="role-switcher">
+      <button class="role-btn active" id="nav-tab-deputy" data-tab="deputy" onclick="switchTab('deputy')">
+        <i class="fa-solid fa-user-tie"></i>
+        <span>حساب الوكيل</span>
+      </button>
+      <button class="role-btn" id="nav-tab-admin" data-tab="admin" onclick="switchTab('admin')">
+        <i class="fa-solid fa-shield-halved"></i>
+        <span>الموظف الإداري (البوابة)</span>
+        <span class="badge-count" id="pending-badge">0</span>
+      </button>
+      <button class="role-btn" id="nav-tab-reports" data-tab="reports" onclick="switchTab('reports')">
+        <i class="fa-solid fa-chart-pie"></i>
+        <span>الإحصائيات والتقارير</span>
+      </button>
     </div>
 
-    <!-- ========================================================= -->
-    <!-- نافذة الإعدادات واستيراد ملف Excel للطلاب (Modal) -->
-    <!-- ========================================================= -->
-    <div id="settings-modal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto no-print">
-        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden my-4">
-            <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
-                <h3 class="text-base font-black flex items-center gap-2">
-                    <i class="fa-solid fa-gear text-blue-400"></i>
-                    <span>إعدادات المدرسة واستيراد بيانات الطلاب</span>
-                </h3>
-                <button onclick="closeSettingsModal()" class="text-slate-300 hover:text-white text-xl leading-none">&times;</button>
-            </div>
-
-            <div class="p-5 space-y-5 max-h-[82vh] overflow-y-auto">
-                <!-- قسم 1: بيانات المدرسة والموظف الإداري -->
-                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3.5">
-                    <h4 class="text-sm font-black text-blue-900 flex items-center gap-2">
-                        <i class="fa-solid fa-building-columns"></i>
-                        <span>بيانات المدرسة والموظفين (تظهر في التصاريح والتقارير)</span>
-                    </h4>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-extrabold text-slate-700 mb-1">اسم المدرسة</label>
-                            <input type="text" id="set-school-name" class="w-full px-3 py-2 bg-white border-2 border-slate-300 rounded-xl text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-extrabold text-slate-700 mb-1">اسم مدير المدرسة</label>
-                            <input type="text" id="set-principal-name" class="w-full px-3 py-2 bg-white border-2 border-slate-300 rounded-xl text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-extrabold text-slate-700 mb-1">اسم الموظف الإداري (المسؤول عن البوابة)</label>
-                            <input type="text" id="set-admin-name" class="w-full px-3 py-2 bg-white border-2 border-slate-300 rounded-xl text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-extrabold text-slate-700 mb-1">اسم الوكيل الافتراضي</label>
-                            <input type="text" id="set-deputy-name" class="w-full px-3 py-2 bg-white border-2 border-slate-300 rounded-xl text-sm">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- قسم 2: استيراد وتنزيل ملف Excel للطلاب -->
-                <div class="bg-emerald-50/70 border-2 border-emerald-200 rounded-xl p-4 space-y-3">
-                    <h4 class="text-sm font-black text-emerald-900 flex items-center gap-2">
-                        <i class="fa-solid fa-file-excel text-emerald-600 text-lg"></i>
-                        <span>استيراد بيانات الطلاب من ملف Excel</span>
-                    </h4>
-                    <p class="text-xs font-bold text-slate-700 leading-relaxed">
-                        1. اضغط على <strong>(تنزيل قالب Excel للتعبئة)</strong> للحصول على ملف جاهز بالأعمدة:
-                        <span class="text-emerald-800">(اسم الطالب، الرقم الأكاديمي، الصف، الفصل، اسم ولي الأمر، جوال ولي الأمر)</span>.<br>
-                        2. بعد تعبئة بيانات طلاب مدرستك، اضغط على <strong>(رفع ملف Excel الطلاب)</strong> لإضافتهم مباشرة للنظام.
-                    </p>
-
-                    <div class="flex flex-wrap items-center gap-2.5 pt-1">
-                        <button type="button" onclick="downloadStudentExcelTemplate()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-black shadow-sm flex items-center gap-2 transition">
-                            <i class="fa-solid fa-download"></i>
-                            <span>تنزيل قالب Excel للتعبئة</span>
-                        </button>
-
-                        <label class="px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-black shadow-sm flex items-center gap-2 cursor-pointer transition">
-                            <i class="fa-solid fa-upload"></i>
-                            <span>رفع ملف Excel الطلاب</span>
-                            <input type="file" id="excel-file-input" accept=".xlsx,.xls,.csv" onchange="handleImportStudentsExcel(event)" class="hidden">
-                        </label>
-                    </div>
-
-                    <div class="pt-2.5 border-t border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold">
-                        <span class="text-slate-700">عدد الطلاب المحفوظين حالياً: <strong id="modal-students-total" class="text-emerald-800 text-sm">0</strong> طالب</span>
-                        <button type="button" onclick="restoreDefaultStudents()" class="text-blue-700 hover:underline">
-                            استعادة بيانات الطلاب التجريبية
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="bg-slate-50 border-t border-slate-200 px-5 py-3 flex items-center justify-end gap-2.5">
-                <button onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl border-2 border-slate-300 text-slate-700 text-sm font-extrabold hover:bg-slate-100">
-                    إلغاء
-                </button>
-                <button onclick="saveSystemSettings()" class="px-5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-black shadow flex items-center gap-2">
-                    <i class="fa-solid fa-floppy-disk"></i>
-                    <span>حفظ الإعدادات</span>
-                </button>
-            </div>
-        </div>
+    <div class="header-actions">
+      <div class="sync-pill" id="sync-status-pill" title="مزامنة فورية بين الوكيل والموظف الإداري">
+        <i class="fa-solid fa-cloud-arrow-up"></i>
+        <span id="active-school-code-label">NAJRAN-101</span>
+      </div>
+      <button class="btn-settings-nav" id="nav-settings-btn" onclick="openSettingsModal()" title="إعدادات المدرسة والطلاب">
+        <i class="fa-solid fa-gear"></i> <span>الإعدادات والطلاب</span>
+      </button>
+      <button class="btn-logout-nav" onclick="logoutUser()" title="تبديل الحساب أو تسجيل الخروج">
+        <i class="fa-solid fa-arrow-right-from-bracket"></i> <span>خروج</span>
+      </button>
+      <div class="live-clock" id="live-clock">--:--</div>
     </div>
+  </header>
 
-    <!-- نافذة اتخاذ قرار الموظف الإداري (اعتماد / رفض) -->
-    <div id="decision-modal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 no-print">
-        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
-            <div id="decision-header" class="px-5 py-3.5 text-white font-black flex items-center justify-between bg-emerald-700">
-                <span id="decision-title">اعتماد خروج الطالب</span>
-                <button onclick="closeDecisionModal()" class="text-white/80 hover:text-white text-xl leading-none">&times;</button>
-            </div>
-            <div class="p-5 space-y-4">
-                <p id="decision-desc" class="text-sm font-bold text-slate-700"></p>
-                <div>
-                    <label class="block text-xs font-extrabold text-slate-700 mb-1">ملاحظة الموظف الإداري (اختياري / سبب الرفض)</label>
-                    <input type="text" id="decision-note" placeholder="مثال: حضر ولي الأمر وتم التحقق من الهوية..."
-                        class="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-300 rounded-xl text-sm focus:bg-white focus:border-blue-600 outline-none">
+  <!-- Toast Notification -->
+  <div id="toast-container" class="toast-container no-print"></div>
+
+  <!-- Main Container -->
+  <main class="container no-print">
+    <!-- TAB 1: DEPUTY VIEW -->
+    <section id="tab-deputy" class="tab-content active">
+      <div class="grid-2">
+        <!-- New Permission Form -->
+        <div class="card">
+          <div class="card-header">
+            <h2><i class="fa-solid fa-file-circle-plus"></i> تسجيل طلب استئذان جديد</h2>
+            <span class="pill" id="students-db-badge">0 طالب مسجل</span>
+          </div>
+          <form id="permission-form" onsubmit="submitPermission(event)">
+            <!-- Step 1: Filter by Grade & Class -->
+            <div class="filter-box">
+              <div class="filter-box-title"><i class="fa-solid fa-filter"></i> 1. تحديد الصف والفصل واختيار الطالب من القائمة</div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>الصف الدراسي *</label>
+                  <select id="grade" required onchange="onGradeChange()">
+                    <option value="">اختر الصف...</option>
+                  </select>
                 </div>
-                <div class="flex items-center justify-end gap-2 pt-2">
-                    <button onclick="closeDecisionModal()" class="px-4 py-2 rounded-xl border-2 border-slate-300 text-slate-700 text-sm font-extrabold">إلغاء</button>
-                    <button id="decision-confirm-btn" onclick="submitDecision()" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-sm font-black shadow">تأكيد</button>
+                <div class="form-group">
+                  <label>الفصل / الشعبة *</label>
+                  <select id="classSection" required onchange="onClassChange()">
+                    <option value="">اختر الفصل...</option>
+                  </select>
                 </div>
+              </div>
+
+              <div class="form-group">
+                <label>اختيار اسم الطالب (أو كتابة الاسم يدوياً بالأسفل) *</label>
+                <select id="studentSelect" onchange="onStudentSelected()">
+                  <option value="">-- اختر الصف والفصل أولاً لعرض الطلاب --</option>
+                </select>
+              </div>
             </div>
+
+            <!-- Step 2: Student & Guardian Details -->
+            <div class="form-row">
+              <div class="form-group">
+                <label>اسم الطالب الرباعي *</label>
+                <input type="text" id="studentName" required placeholder="يظهر تلقائياً عند اختيار الطالب أو اكتبه يدوياً" />
+              </div>
+              <div class="form-group">
+                <label>الرقم الأكاديمي *</label>
+                <input type="text" id="academicId" required placeholder="الرقم الأكاديمي للطالب" />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>اسم المستلم (ولي الأمر - قابل للتعديل) *</label>
+                <input type="text" id="guardianName" required placeholder="اسم ولي الأمر المستلم" />
+              </div>
+              <div class="form-group">
+                <label>صلة القرابة *</label>
+                <select id="relation" required>
+                  <option value="الأب">الأب</option>
+                  <option value="الأخ">الأخ</option>
+                  <option value="العم">العم</option>
+                  <option value="الخال">الخال</option>
+                  <option value="الأم">الأم</option>
+                  <option value="مفوض رسمي">مفوض رسمي</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>رقم جوال ولي الأمر *</label>
+                <input type="tel" id="guardianPhone" required placeholder="05XXXXXXXX" />
+              </div>
+              <div class="form-group">
+                <label>اسم الوكيل المصرّح *</label>
+                <input type="text" id="deputyName" required />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>سبب الاستئذان *</label>
+                <select id="reason" required>
+                  <option value="موعد طبي / مستشفى">موعد طبي / مستشفى</option>
+                  <option value="ظرف عائلي طارئ">ظرف عائلي طارئ</option>
+                  <option value="مراجعة جهة حكومية">مراجعة جهة حكومية</option>
+                  <option value="وعكة صحية بالمدرسة">وعكة صحية بالمدرسة</option>
+                  <option value="أخرى">أخرى</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>ملاحظات الوكيل</label>
+                <input type="text" id="deputyNotes" placeholder="تم التواصل مع ولي الأمر..." />
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">
+              <i class="fa-solid fa-paper-plane"></i> إرسال طلب الاستئذان للموظف الإداري
+            </button>
+          </form>
         </div>
+
+        <!-- Deputy Recent Requests -->
+        <div class="card">
+          <div class="card-header">
+            <h2><i class="fa-solid fa-clock-rotate-left"></i> متابعة طلبات اليوم</h2>
+            <span class="pill" id="deputy-today-count">0 طلبات</span>
+          </div>
+          <div id="deputy-list" class="request-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ADMIN GATEKEEPER VIEW -->
+    <section id="tab-admin" class="tab-content">
+      <div class="admin-banner">
+        <div>
+          <h2><i class="fa-solid fa-door-open"></i> شاشة الموظف الإداري وبوابة الخروج</h2>
+          <p>الموظف الإداري المناوب: <strong id="banner-admin-name">أ. تركي محمد بالحارث</strong> — مراجعة الطلبات واعتماد الخروج.</p>
+        </div>
+        <div class="admin-quick-stats">
+          <div class="mini-stat">
+            <span id="admin-stat-pending">0</span>
+            <small>بانتظار الاعتماد</small>
+          </div>
+          <div class="mini-stat">
+            <span id="admin-stat-approved">0</span>
+            <small>تم السماح بالخروج</small>
+          </div>
+        </div>
+      </div>
+
+      <h3 class="section-title">الطلبات الواردة بانتظار السماح بالخروج</h3>
+      <div id="admin-pending-grid" class="cards-grid"></div>
+
+      <h3 class="section-title mt-4">الطلبات المعتمدة والمرفوضة اليوم</h3>
+      <div id="admin-processed-grid" class="cards-grid"></div>
+    </section>
+
+    <!-- TAB 3: REPORTS & ANALYTICS -->
+    <section id="tab-reports" class="tab-content">
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-icon blue"><i class="fa-solid fa-list-check"></i></div>
+          <div>
+            <h3 id="rep-total">0</h3>
+            <p>إجمالي الطلبات</p>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon green"><i class="fa-solid fa-circle-check"></i></div>
+          <div>
+            <h3 id="rep-approved">0</h3>
+            <p>تم السماح بالخروج</p>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon amber"><i class="fa-solid fa-hourglass-half"></i></div>
+          <div>
+            <h3 id="rep-pending">0</h3>
+            <p>قيد الانتظار</p>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon red"><i class="fa-solid fa-circle-xmark"></i></div>
+          <div>
+            <h3 id="rep-rejected">0</h3>
+            <p>مرفوضة</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header wrap">
+          <h2><i class="fa-solid fa-table-list"></i> سجل الاستئذان المفصل والتقارير</h2>
+          <div class="toolbar">
+            <input type="text" id="search-input" placeholder="بحث بالاسم أو الرقم الأكاديمي..." oninput="renderReports()" />
+            <select id="filter-status" onchange="renderReports()">
+              <option value="all">جميع الحالات</option>
+              <option value="approved">تم الخروج (معتمد)</option>
+              <option value="pending">بانتظار الاعتماد</option>
+              <option value="rejected">مرفوض</option>
+            </select>
+            <input type="date" id="filter-date" onchange="renderReports()" />
+            <button class="btn btn-success" onclick="exportToExcel()">
+              <i class="fa-solid fa-file-excel"></i> تصدير إلى Excel
+            </button>
+            <button class="btn btn-primary" onclick="openReportPreviewModal()">
+              <i class="fa-solid fa-print"></i> معاينة وطباعة التقرير المفصل
+            </button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>التاريخ</th>
+                <th>الرقم الأكاديمي</th>
+                <th>اسم الطالب</th>
+                <th>الصف والفصل</th>
+                <th>سبب الاستئذان</th>
+                <th>الوكيل</th>
+                <th>المستلم وصلته</th>
+                <th>وقت الطلب</th>
+                <th>وقت الخروج</th>
+                <th>الموظف الإداري</th>
+                <th>الحالة</th>
+                <th>إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="reports-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal 1: Compact Exit Permit Preview & Print -->
+  <div id="permit-modal" class="modal no-print">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-print"></i> معاينة تصريح الخروج الرسمي</h3>
+        <button class="close-btn" onclick="closePermitModal()">&times;</button>
+      </div>
+      <div id="permit-preview-area" class="permit-preview-wrapper"></div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closePermitModal()">إغلاق</button>
+        <button class="btn btn-primary" onclick="triggerPrint()">
+          <i class="fa-solid fa-print"></i> طباعة التصريح الآن
+        </button>
+      </div>
     </div>
+  </div>
 
-    <!-- ========================================================= -->
-    <!-- حاويات الطباعة المخفية على الشاشة والظاهرة عند الطباعة فقط -->
-    <!-- ========================================================= -->
-    <div id="print-permit-container" class="hidden"></div>
-    <div id="print-report-container" class="hidden"></div>
+  <!-- Modal 2: Detailed Statistics Report Preview & Print -->
+  <div id="report-preview-modal" class="modal no-print">
+    <div class="modal-content report-modal-box">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-file-contract"></i> معاينة التقرير الإحصائي المفصل قبل الطباعة</h3>
+        <button class="close-btn" onclick="closeReportPreviewModal()">&times;</button>
+      </div>
+      <div id="report-preview-area" class="permit-preview-wrapper"></div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeReportPreviewModal()">إغلاق</button>
+        <button class="btn btn-primary" onclick="triggerPrint()">
+          <i class="fa-solid fa-print"></i> طباعة التقرير الإحصائي الآن
+        </button>
+      </div>
+    </div>
+  </div>
 
-    <!-- ========================================================= -->
-    <!-- المنطق البرمجي المتكامل (JavaScript) -->
-    <!-- ========================================================= -->
-    <script>
-        const STORAGE_RECORDS = 'najran_leave_records_v3';
-        const STORAGE_SETTINGS = 'najran_leave_settings_v3';
-        const STORAGE_STUDENTS = 'najran_leave_students_v3';
+  <!-- Modal 3: School Settings, Security PINs & Excel Student Import -->
+  <div id="settings-modal" class="modal no-print">
+    <div class="modal-content settings-modal-box">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-gear"></i> إعدادات المدرسة والصلاحيات وقاعدة بيانات الطلاب</h3>
+        <button class="close-btn" onclick="closeSettingsModal()">&times;</button>
+      </div>
 
-        let records = [];
-        let studentsDB = [];
-        let settings = {
-            schoolName: 'مدرسة المغيرة بن شعبة المتوسطة والثانوية',
-            principalName: 'أ. جمال عبدالله عسيري',
-            adminName: 'أ. تركي محمد بالحارث',
-            deputyName: 'أ. فهد العتيبي'
-        };
-        let pendingDecision = { id: null, type: null };
+      <div class="settings-section">
+        <h4><i class="fa-solid fa-building-columns"></i> بيانات المدرسة والموظفين (تظهر في الترويسة)</h4>
+        <div class="form-row">
+          <div class="form-group">
+            <label>إدارة التعليم / المنطقة</label>
+            <input type="text" id="setting-region-name" />
+          </div>
+          <div class="form-group">
+            <label>اسم المدرسة</label>
+            <input type="text" id="setting-school-name" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>اسم الموظف الإداري (المسؤول عن البوابة والتقارير)</label>
+            <input type="text" id="setting-admin-name" />
+          </div>
+          <div class="form-group">
+            <label>اسم الوكيل الافتراضي</label>
+            <input type="text" id="setting-deputy-name" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>اسم مدير المدرسة</label>
+          <input type="text" id="setting-principal-name" />
+        </div>
+      </div>
 
-        // بيانات طلاب افتراضية للتجربة المباشرة
-        const DEFAULT_STUDENTS = [
-            { studentName: 'سعود عبدالعزيز محمد الشهري', academicId: '4470101', grade: 'الأول الثانوي', classSection: '1', guardianName: 'عبدالعزيز محمد الشهري', guardianPhone: '0551234567' },
-            { studentName: 'تركي ناصر عبدالله الدوسري', academicId: '4470102', grade: 'الأول الثانوي', classSection: '1', guardianName: 'ناصر عبدالله الدوسري', guardianPhone: '0509876543' },
-            { studentName: 'محمد سالم علي آل الحارث', academicId: '4470103', grade: 'الأول الثانوي', classSection: '2', guardianName: 'سالم علي آل الحارث', guardianPhone: '0554433221' },
-            { studentName: 'عبدالله سعيد حسن القحطاني', academicId: '4470201', grade: 'الثاني الثانوي', classSection: '1', guardianName: 'سعيد حسن القحطاني', guardianPhone: '0561122334' },
-            { studentName: 'خالد فهد عبدالرحمن اليامي', academicId: '4470301', grade: 'الثالث الثانوي', classSection: '1', guardianName: 'فهد عبدالرحمن اليامي', guardianPhone: '0548877665' },
-            { studentName: 'راكان بندر محمد الوادعي', academicId: '4470401', grade: 'الثالث المتوسط', classSection: '3', guardianName: 'بندر محمد الوادعي', guardianPhone: '0532211445' }
-        ];
+      <div class="settings-section">
+        <h4><i class="fa-solid fa-lock"></i> رموز الصلاحيات الخاصة بالمدرسة (PIN)</h4>
+        <div class="form-row">
+          <div class="form-group">
+            <label>رمز دخول الوكيل (PIN)</label>
+            <input type="text" id="setting-deputy-pin" />
+          </div>
+          <div class="form-group">
+            <label>رمز دخول الموظف الإداري (PIN)</label>
+            <input type="text" id="setting-admin-pin" />
+          </div>
+        </div>
+      </div>
 
-        function getTodayISO() {
-            const now = new Date();
-            return new Date(now - now.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+      <div class="settings-section excel-box">
+        <h4><i class="fa-solid fa-file-excel text-success"></i> استيراد بيانات الطلاب من ملف Excel</h4>
+        <p class="hint mb-2">
+          1. حمّل قالب الإكسل الفارغ، ثم عبّئ الأعمدة: <strong>(اسم الطالب، الرقم الأكاديمي، الصف، الفصل، اسم ولي الأمر، جوال ولي الأمر)</strong>.<br/>
+          2. ارفع الملف هنا ليتم إدراج جميع الطلاب والصفوف والفصول في القائمة تلقائياً.
+        </p>
+        <div class="excel-actions">
+          <button type="button" class="btn btn-success btn-sm" onclick="downloadStudentTemplate()">
+            <i class="fa-solid fa-download"></i> تنزيل قالب Excel للتعبئة
+          </button>
+          <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+            <i class="fa-solid fa-upload"></i> رفع ملف Excel الطلاب
+            <input type="file" id="excel-upload-input" accept=".xlsx,.xls,.csv" onchange="importStudentsExcel(event)" hidden />
+          </label>
+        </div>
+        <div class="db-status-bar">
+          <span>عدد الطلاب المحفوظين حالياً في النظام: <strong id="modal-students-count">0</strong> طالب</span>
+          <button type="button" class="btn btn-outline btn-sm" onclick="resetSampleStudents()">استعادة بيانات تجريبية</button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h4><i class="fa-solid fa-database"></i> إدارة سجل الاستئذان</h4>
+        <div class="flex-gap">
+          <button type="button" class="btn btn-danger btn-sm" onclick="clearAllRecords()">مسح سجل الاستئذان فقط</button>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeSettingsModal()">إلغاء</button>
+        <button class="btn btn-primary" onclick="saveSettings()">
+          <i class="fa-solid fa-floppy-disk"></i> حفظ الإعدادات
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dedicated Print Container -->
+  <div id="print-area" class="print-only"></div>
+
+  <script>
+    const MINISTRY_LOGO = "https://imgg.io/images/2026/10/08/3a569384448cf40c2b220b57f6fb5653.png";
+    const CLOUD_SYNC_URL = "https://kvdb.io/A9x7P2mQ8wL4vR6nT1zK5j"; // Free real-time key-value sync
+
+    let currentSession = JSON.parse(sessionStorage.getItem('school_perm_session')) || {
+      loggedIn: false,
+      role: 'deputy',
+      schoolCode: 'NAJRAN-101',
+      userName: ''
+    };
+
+    let selectedLoginRole = 'deputy';
+    let records = [];
+    let studentsDB = [];
+    let settings = {
+      regionName: 'الإدارة العامة للتعليم بمنطقة نجران',
+      schoolName: 'مدرسة المغيرة بن شعبة المتوسطة والثانوية',
+      principalName: 'أ. جمال عبدالله عسيري',
+      adminName: 'أ. تركي محمد بالحارث',
+      deputyName: 'أ. فهد العتيبي',
+      deputyPin: '1111',
+      adminPin: '2222'
+    };
+
+    const ALL_GRADES = [
+      'رياض الأطفال',
+      'المستوى الأول (رياض أطفال)',
+      'المستوى الثاني (رياض أطفال)',
+      'المستوى الثالث (رياض أطفال)',
+      'التمهيدي',
+      'الأول الابتدائي', 'الثاني الابتدائي', 'الثالث الابتدائي',
+      'الرابع الابتدائي', 'الخامس الابتدائي', 'السادس الابتدائي',
+      'الأول المتوسط', 'الثاني المتوسط', 'الثالث المتوسط',
+      'الأول الثانوي', 'الثاني الثانوي', 'الثالث الثانوي'
+    ];
+
+    const DEFAULT_CLASSES = ['1', '2', '3', '4'];
+
+    const DEFAULT_STUDENTS = [
+      { studentName: 'سعود عبدالعزيز محمد الشهري', academicId: '4470101', grade: 'الأول الثانوي', classSection: '1', guardianName: 'عبدالعزيز محمد الشهري', guardianPhone: '0551234567' },
+      { studentName: 'تركي ناصر عبدالله الدوسري', academicId: '4470102', grade: 'الأول الثانوي', classSection: '1', guardianName: 'ناصر عبدالله الدوسري', guardianPhone: '0509876543' },
+      { studentName: 'محمد سالم علي آل الحارث', academicId: '4470103', grade: 'الأول الثانوي', classSection: '2', guardianName: 'سالم علي آل الحارث', guardianPhone: '0554433221' },
+      { studentName: 'عبدالله سعيد حسن القحطاني', academicId: '4470201', grade: 'الثاني الثانوي', classSection: '3', guardianName: 'سعيد حسن القحطاني', guardianPhone: '0561122334' },
+      { studentName: 'خالد فهد عبدالرحمن اليامي', academicId: '4470301', grade: 'الثالث الثانوي', classSection: '1', guardianName: 'فهد عبدالرحمن اليامي', guardianPhone: '0548877665' },
+      { studentName: 'راكان بندر محمد الوادعي', academicId: '4470401', grade: 'الثالث المتوسط', classSection: '2', guardianName: 'بندر محمد الوادعي', guardianPhone: '0532211445' },
+      { studentName: 'يزيد فيصل علي آل منصور', academicId: '4470501', grade: 'رياض الأطفال', classSection: '1', guardianName: 'فيصل علي آل منصور', guardianPhone: '0559988776' }
+    ];
+
+    document.addEventListener('DOMContentLoaded', () => {
+      updateClock();
+      setInterval(updateClock, 1000);
+
+      if (currentSession.loggedIn) {
+        initializeSchoolWorkspace(currentSession.schoolCode, currentSession.role, currentSession.userName);
+      }
+    });
+
+    function updateClock() {
+      const now = new Date();
+      const el = document.getElementById('live-clock');
+      if (el) {
+        el.textContent = now.toLocaleTimeString('ar-SA', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit'
+        });
+      }
+    }
+
+    function showToast(msg) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.innerHTML = `<i class="fa-solid fa-bell"></i> <span>${msg}</span>`;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    /* =========================================================
+       LOGIN, ROLE PERMISSIONS & SCHOOL ISOLATION
+       ========================================================= */
+    function selectLoginRole(role) {
+      selectedLoginRole = role;
+      document.getElementById('choice-deputy').classList.toggle('active', role === 'deputy');
+      document.getElementById('choice-admin').classList.toggle('active', role === 'admin');
+    }
+
+    function getStorageKeys(schoolCode) {
+      const clean = schoolCode.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      return {
+        recordsKey: `perm_records_${clean}`,
+        settingsKey: `perm_settings_${clean}`,
+        studentsKey: `perm_students_${clean}`,
+        cloudKey: `school_${clean}`
+      };
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const schoolCode = document.getElementById('login-school-code').value.trim().toUpperCase();
+      const userName = document.getElementById('login-user-name').value.trim();
+      const pin = document.getElementById('login-pin').value.trim();
+
+      if (!schoolCode) return;
+
+      const keys = getStorageKeys(schoolCode);
+      const savedSettings = JSON.parse(localStorage.getItem(keys.settingsKey)) || settings;
+
+      const expectedPin = selectedLoginRole === 'deputy'
+        ? (savedSettings.deputyPin || '1111')
+        : (savedSettings.adminPin || '2222');
+
+      if (pin !== expectedPin) {
+        showToast('رمز الدخول السري (PIN) غير صحيح لهذا الحساب!');
+        return;
+      }
+
+      currentSession = {
+        loggedIn: true,
+        role: selectedLoginRole,
+        schoolCode,
+        userName
+      };
+      sessionStorage.setItem('school_perm_session', JSON.stringify(currentSession));
+      initializeSchoolWorkspace(schoolCode, selectedLoginRole, userName);
+    }
+
+    async function initializeSchoolWorkspace(schoolCode, role, userName) {
+      document.getElementById('login-overlay').classList.add('hidden');
+      document.getElementById('active-school-code-label').textContent = schoolCode;
+
+      const keys = getStorageKeys(schoolCode);
+      records = JSON.parse(localStorage.getItem(keys.recordsKey)) || [];
+      studentsDB = JSON.parse(localStorage.getItem(keys.studentsKey)) || [];
+      const savedSettings = JSON.parse(localStorage.getItem(keys.settingsKey));
+      if (savedSettings) settings = { ...settings, ...savedSettings };
+
+      if (studentsDB.length === 0) {
+        studentsDB = [...DEFAULT_STUDENTS];
+        localStorage.setItem(keys.studentsKey, JSON.stringify(studentsDB));
+      }
+
+      if (role === 'deputy' && userName) {
+        settings.deputyName = userName;
+      } else if (role === 'admin' && userName) {
+        settings.adminName = userName;
+      }
+
+      // Enforce Role-Based UI Visibility
+      const navDeputy = document.getElementById('nav-tab-deputy');
+      const navAdmin = document.getElementById('nav-tab-admin');
+      const navReports = document.getElementById('nav-tab-reports');
+      const navSettings = document.getElementById('nav-settings-btn');
+
+      if (role === 'deputy') {
+        navDeputy.classList.remove('hidden-role');
+        navAdmin.classList.add('hidden-role');
+        navReports.classList.add('hidden-role');
+        navSettings.style.display = 'none';
+        switchTab('deputy');
+      } else {
+        navDeputy.classList.remove('hidden-role');
+        navAdmin.classList.remove('hidden-role');
+        navReports.classList.remove('hidden-role');
+        navSettings.style.display = 'inline-flex';
+        switchTab('admin');
+      }
+
+      applySettingsUI();
+      populateGrades();
+      refreshAllViews();
+
+      // Pull latest cloud data for this school & start background sync
+      await pullCloudData(keys);
+      if (window.cloudSyncTimer) clearInterval(window.cloudSyncTimer);
+      window.cloudSyncTimer = setInterval(() => pullCloudData(keys), 5000);
+    }
+
+    function logoutUser() {
+      if (window.cloudSyncTimer) clearInterval(window.cloudSyncTimer);
+      sessionStorage.removeItem('school_perm_session');
+      currentSession.loggedIn = false;
+      document.getElementById('login-pin').value = '';
+      document.getElementById('login-overlay').classList.remove('hidden');
+    }
+
+    async function pushCloudData(keys) {
+      try {
+        const payload = { records, studentsDB, settings, updatedAt: Date.now() };
+        await fetch(`${CLOUD_SYNC_URL}/${keys.cloudKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      } catch (e) {}
+    }
+
+    async function pullCloudData(keys) {
+      try {
+        const res = await fetch(`${CLOUD_SYNC_URL}/${keys.cloudKey}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && Array.isArray(data.records)) {
+          const prevPending = records.filter(r => r.status === 'pending').length;
+          records = data.records;
+          localStorage.setItem(keys.recordsKey, JSON.stringify(records));
+          if (Array.isArray(data.studentsDB) && data.studentsDB.length > 0) {
+            studentsDB = data.studentsDB;
+            localStorage.setItem(keys.studentsKey, JSON.stringify(studentsDB));
+          }
+          const newPending = records.filter(r => r.status === 'pending').length;
+          if (currentSession.role === 'admin' && newPending > prevPending) {
+            playNotificationSound();
+            showToast('وصل طلب استئذان جديد من الوكيل!');
+          }
+          refreshAllViews();
         }
+      } catch (e) {}
+    }
 
-        function getTimeNow() {
-            return new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
+    function saveAllSchoolState() {
+      const keys = getStorageKeys(currentSession.schoolCode);
+      localStorage.setItem(keys.recordsKey, JSON.stringify(records));
+      localStorage.setItem(keys.studentsKey, JSON.stringify(studentsDB));
+      localStorage.setItem(keys.settingsKey, JSON.stringify(settings));
+      pushCloudData(keys);
+      refreshAllViews();
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.role-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+      });
+      document.querySelectorAll('.tab-content').forEach(sec => {
+        sec.classList.toggle('active', sec.id === `tab-${tabName}`);
+      });
+      refreshAllViews();
+    }
+
+    function playNotificationSound() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.16);
+      } catch (e) {}
+    }
+
+    /* =========================================================
+       CASCADING DROPDOWNS: GRADE -> CLASS -> STUDENT
+       ========================================================= */
+    function populateGrades() {
+      const gradeSelect = document.getElementById('grade');
+      const prevGrade = gradeSelect.value;
+
+      const importedGrades = [...new Set(studentsDB.map(s => String(s.grade || '').trim()).filter(Boolean))];
+      const mergedGrades = [...new Set([...importedGrades, ...ALL_GRADES])];
+
+      gradeSelect.innerHTML = `<option value="">اختر الصف...</option>` +
+        mergedGrades.map(g => {
+          const count = studentsDB.filter(s => String(s.grade || '').trim() === g).length;
+          const label = count > 0 ? `${g} (${count} طالب)` : g;
+          return `<option value="${g}">${label}</option>`;
+        }).join('');
+
+      if (prevGrade && mergedGrades.includes(prevGrade)) {
+        gradeSelect.value = prevGrade;
+      }
+      populateClasses();
+    }
+
+    function populateClasses() {
+      const selectedGrade = document.getElementById('grade').value;
+      const classSelect = document.getElementById('classSection');
+      const prevClass = classSelect.value;
+
+      const importedClasses = [...new Set(
+        studentsDB
+          .filter(s => !selectedGrade || String(s.grade || '').trim() === selectedGrade)
+          .map(s => String(s.classSection || '').trim())
+          .filter(c => c && c !== 'أ')
+      )];
+
+      const mergedClasses = [...new Set([...importedClasses, ...DEFAULT_CLASSES])];
+
+      classSelect.innerHTML = `<option value="">اختر الفصل...</option>` +
+        mergedClasses.map(c => {
+          const count = studentsDB.filter(s =>
+            (!selectedGrade || String(s.grade || '').trim() === selectedGrade) &&
+            String(s.classSection || '').trim() === c
+          ).length;
+          const label = count > 0 ? `${c} (${count} طالب)` : c;
+          return `<option value="${c}">${label}</option>`;
+        }).join('');
+
+      if (prevClass && mergedClasses.includes(prevClass)) {
+        classSelect.value = prevClass;
+      }
+      populateStudentsDropdown();
+    }
+
+    function onGradeChange() {
+      populateClasses();
+    }
+
+    function onClassChange() {
+      populateStudentsDropdown();
+    }
+
+    function populateStudentsDropdown() {
+      const grade = document.getElementById('grade').value;
+      const cls = document.getElementById('classSection').value;
+      const studentSelect = document.getElementById('studentSelect');
+
+      if (!grade && !cls) {
+        studentSelect.innerHTML = `<option value="">-- اختر الصف والفصل أولاً لعرض الطلاب (${studentsDB.length} طالب) --</option>`;
+        return;
+      }
+
+      const filtered = studentsDB
+        .map((s, originalIndex) => ({ ...s, originalIndex }))
+        .filter(s => {
+          const matchG = !grade || String(s.grade || '').trim() === grade;
+          const matchC = !cls || String(s.classSection || '').trim() === cls;
+          return matchG && matchC;
+        });
+
+      if (filtered.length === 0) {
+        studentSelect.innerHTML = `<option value="">-- لا يوجد طلاب مسجلون في هذا الفصل (يمكنك كتابة الاسم يدوياً) --</option>`;
+        return;
+      }
+
+      studentSelect.innerHTML = `<option value="">-- اختر الطالب من القائمة (${filtered.length} طالب) --</option>` +
+        filtered.map(s =>
+          `<option value="${s.originalIndex}">${s.studentName} — (${s.academicId || 'بدون رقم أكاديمي'})</option>`
+        ).join('');
+    }
+
+    function onStudentSelected() {
+      const idxStr = document.getElementById('studentSelect').value;
+      if (idxStr === '') return;
+
+      const student = studentsDB[Number(idxStr)];
+      if (!student) return;
+
+      document.getElementById('studentName').value = student.studentName || '';
+      document.getElementById('academicId').value = student.academicId || '';
+      document.getElementById('guardianName').value = student.guardianName || '';
+      document.getElementById('guardianPhone').value = student.guardianPhone || '';
+
+      if (student.grade) {
+        document.getElementById('grade').value = String(student.grade).trim();
+        populateClasses();
+      }
+      if (student.classSection) {
+        document.getElementById('classSection').value = String(student.classSection).trim();
+        populateStudentsDropdown();
+        document.getElementById('studentSelect').value = idxStr;
+      }
+      showToast(`تم اختيار الطالب: ${student.studentName}`);
+    }
+
+    /* =========================================================
+       EXCEL EXPORT & IMPORT
+       ========================================================= */
+    function downloadExcelFile(sheetsData, fileName) {
+      if (typeof XLSX !== 'undefined') {
+        try {
+          const wb = XLSX.utils.book_new();
+          if (!wb.Workbook) wb.Workbook = {};
+          wb.Workbook.Views = [{ RTL: true }];
+          sheetsData.forEach(s => {
+            const ws = XLSX.utils.json_to_sheet(s.rows);
+            ws['!cols'] = s.cols || [];
+            XLSX.utils.book_append_sheet(wb, ws, s.name);
+          });
+          XLSX.writeFile(wb, fileName.endsWith('.xlsx') ? fileName : fileName + '.xlsx');
+          return;
+        } catch (err) {
+          console.warn('XLSX fallback triggered:', err);
         }
+      }
 
-        function updateClock() {
-            const clockEl = document.getElementById('live-clock');
-            if (clockEl) {
-                clockEl.textContent = new Date().toLocaleTimeString('ar-SA', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    second: '2-digit'
-                });
-            }
+      const sheet = sheetsData[0];
+      const headers = Object.keys(sheet.rows[0] || {});
+      let xml = `<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?>
+      <Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+      <Styles><Style ss:ID="hdr"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#0F766E" ss:Pattern="Solid"/></Style></Styles>
+      <Worksheet ss:Name="${sheet.name}" ss:RightToLeft="1"><Table>`;
+
+      xml += '<Row>' + headers.map(h => `<Cell ss:StyleID="hdr"><Data ss:Type="String">${escapeXml(h)}</Data></Cell>`).join('') + '</Row>';
+      sheet.rows.forEach(row => {
+        xml += '<Row>' + headers.map(h => `<Cell><Data ss:Type="String">${escapeXml(row[h] ?? '')}</Data></Cell>`).join('') + '</Row>';
+      });
+      xml += '</Table></Worksheet></Workbook>';
+
+      const blob = new Blob([xml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName.replace('.xlsx', '.xls');
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function escapeXml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function downloadStudentTemplate() {
+      const templateRows = [
+        {
+          'اسم الطالب': 'عبدالله محمد سعد القحطاني',
+          'الرقم الأكاديمي': '4470501',
+          'الصف': 'الأول الثانوي',
+          'الفصل': '1',
+          'اسم ولي الأمر': 'محمد سعد القحطاني',
+          'جوال ولي الأمر': '0550000001'
+        },
+        {
+          'اسم الطالب': 'فهد خالد علي الشهراني',
+          'الرقم الأكاديمي': '4470502',
+          'الصف': 'الثاني الثانوي',
+          'الفصل': '2',
+          'اسم ولي الأمر': 'خالد علي الشهراني',
+          'جوال ولي الأمر': '0550000002'
+        },
+        {
+          'اسم الطالب': 'سلطان ماجد سعيد الوادعي',
+          'الرقم الأكاديمي': '4470503',
+          'الصف': 'رياض الأطفال',
+          'الفصل': '3',
+          'اسم ولي الأمر': 'ماجد سعيد الوادعي',
+          'جوال ولي الأمر': '0550000003'
         }
+      ];
 
-        function switchTab(tab) {
-            const tabs = ['deputy', 'admin', 'reports'];
-            tabs.forEach(t => {
-                const view = document.getElementById(`view-${t}`);
-                const btn = document.getElementById(`tab-btn-${t}`);
-                if (view) view.classList.toggle('hidden', t !== tab);
-                if (btn) {
-                    if (t === tab) {
-                        btn.classList.add('bg-blue-600', 'text-white', 'shadow');
-                        btn.classList.remove('text-slate-300', 'hover:text-white', 'hover:bg-slate-700/70');
-                    } else {
-                        btn.classList.remove('bg-blue-600', 'text-white', 'shadow');
-                        btn.classList.add('text-slate-300', 'hover:text-white', 'hover:bg-slate-700/70');
-                    }
-                }
-            });
-            refreshAllViews();
-        }
+      downloadExcelFile([{
+        name: 'بيانات_الطلاب',
+        rows: templateRows,
+        cols: [{ wch: 30 }, { wch: 18 }, { wch: 22 }, { wch: 10 }, { wch: 28 }, { wch: 16 }]
+      }], 'قالب_بيانات_الطلاب_للاستئذان.xlsx');
 
-        function showToast(message, type = 'info') {
-            const container = document.getElementById('toast-container');
-            if (!container) return;
-            const styles = {
-                success: 'bg-emerald-900 border-emerald-400 text-white',
-                warning: 'bg-amber-900 border-amber-400 text-white',
-                error: 'bg-rose-900 border-rose-400 text-white',
-                info: 'bg-slate-900 border-blue-400 text-white'
-            };
-            const icons = {
-                success: 'fa-circle-check text-emerald-400',
-                warning: 'fa-triangle-exclamation text-amber-400',
-                error: 'fa-circle-xmark text-rose-400',
-                info: 'fa-bell text-blue-400'
-            };
-            const toast = document.createElement('div');
-            toast.className = `pointer-events-auto border-r-4 rounded-xl px-4 py-3 shadow-xl text-xs sm:text-sm font-extrabold flex items-center gap-2.5 transition-all ${styles[type] || styles.info}`;
-            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-base"></i><span>${message}</span>`;
-            container.appendChild(toast);
-            setTimeout(() => {
-                toast.style.opacity = '0';
-                setTimeout(() => toast.remove(), 300);
-            }, 3500);
-        }
+      showToast('تم تنزيل قالب Excel بنجاح، عبّئ البيانات ثم ارفعه هنا');
+    }
 
-        // تحميل البيانات عند التشغيل
-        function initApp() {
-            try {
-                const savedSettings = localStorage.getItem(STORAGE_SETTINGS);
-                if (savedSettings) settings = { ...settings, ...JSON.parse(savedSettings) };
+    function importStudentsExcel(event) {
+      const file = event.target.files[0];
+      if (!file) return;
 
-                const savedStudents = localStorage.getItem(STORAGE_STUDENTS);
-                studentsDB = savedStudents ? JSON.parse(savedStudents) : [...DEFAULT_STUDENTS];
-                if (!savedStudents) localStorage.setItem(STORAGE_STUDENTS, JSON.stringify(studentsDB));
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          let rows = [];
+          if (typeof XLSX !== 'undefined') {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+            rows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+          }
 
-                const savedRecords = localStorage.getItem(STORAGE_RECORDS);
-                if (savedRecords) {
-                    records = JSON.parse(savedRecords);
-                } else {
-                    const today = getTodayISO();
-                    records = [
-                        {
-                            id: 'PRM-4821',
-                            date: today,
-                            requestTime: '09:35 ص',
-                            exitTime: '-',
-                            studentName: 'سعود عبدالعزيز محمد الشهري',
-                            academicId: '4470101',
-                            grade: 'الأول الثانوي',
-                            classSection: '1',
-                            guardianName: 'عبدالعزيز محمد الشهري',
-                            relation: 'الأب',
-                            guardianPhone: '0551234567',
-                            deputyName: settings.deputyName,
-                            reason: 'موعد طبي / مستشفى',
-                            deputyNotes: 'تم التأكد من موعد المستشفى وحضور ولي الأمر',
-                            adminName: '',
-                            adminNotes: '',
-                            status: 'pending'
-                        },
-                        {
-                            id: 'PRM-4819',
-                            date: today,
-                            requestTime: '08:20 ص',
-                            exitTime: '08:28 ص',
-                            studentName: 'تركي ناصر عبدالله الدوسري',
-                            academicId: '4470102',
-                            grade: 'الأول الثانوي',
-                            classSection: '1',
-                            guardianName: 'ناصر عبدالله الدوسري',
-                            relation: 'الأب',
-                            guardianPhone: '0509876543',
-                            deputyName: settings.deputyName,
-                            reason: 'ظرف عائلي طارئ',
-                            deputyNotes: 'تم التواصل هاتفياً مع والد الطالب',
-                            adminName: settings.adminName,
-                            adminNotes: 'تم التحقق من الهوية والسماح بالخروج',
-                            status: 'approved'
-                        }
-                    ];
-                    localStorage.setItem(STORAGE_RECORDS, JSON.stringify(records));
-                }
-            } catch (e) {
-                studentsDB = [...DEFAULT_STUDENTS];
-            }
+          if (rows.length === 0) {
+            showToast('الملف فارغ! يرجى تعبئة بيانات الطلاب أولاً');
+            return;
+          }
 
-            applySettingsToUI();
-            populateGrades();
-            updateClock();
-            setInterval(updateClock, 1000);
-            refreshAllViews();
-        }
-
-        /* =========================================================
-           التصفية المتدرجة للصفوف والفصول والطلاب
-           ========================================================= */
-        function normalizeArabicText(str) {
-            return String(str || '')
-                .trim()
-                .replace(/\s+/g, ' ')
-                .replace(/[أإآ]/g, 'ا')
-                .replace(/ى/g, 'ي')
-                .replace(/ة/g, 'ه');
-        }
-
-        function populateGrades() {
-            const gradeSelect = document.getElementById('select-grade');
-            if (!gradeSelect) return;
-            const currentVal = gradeSelect.value;
-
-            const baseGrades = [
-                'رياض الأطفال',
-                'المستوى الأول (رياض أطفال)',
-                'المستوى الثاني (رياض أطفال)',
-                'المستوى الثالث (رياض أطفال)',
-                'التمهيدي',
-                'الأول الابتدائي', 'الثاني الابتدائي', 'الثالث الابتدائي',
-                'الرابع الابتدائي', 'الخامس الابتدائي', 'السادس الابتدائي',
-                'الأول المتوسط', 'الثاني المتوسط', 'الثالث المتوسط',
-                'الأول الثانوي', 'الثاني الثانوي', 'الثالث الثانوي'
-            ];
-
-            const importedGrades = [...new Set(studentsDB.map(s => String(s.grade || '').trim()).filter(Boolean))];
-            const allGrades = [...new Set([...importedGrades, ...baseGrades])];
-
-            gradeSelect.innerHTML = `<option value="">-- اختر الصف --</option>` +
-                allGrades.map(g => {
-                    const count = studentsDB.filter(s => normalizeArabicText(s.grade) === normalizeArabicText(g)).length;
-                    const label = count > 0 ? `${g} (${count} طالب)` : g;
-                    return `<option value="${g}">${label}</option>`;
-                }).join('');
-
-            if (currentVal && allGrades.includes(currentVal)) {
-                gradeSelect.value = currentVal;
-            }
-            populateClasses();
-        }
-
-        function populateClasses() {
-            const selectedGrade = document.getElementById('select-grade').value;
-            const classSelect = document.getElementById('select-class');
-            if (!classSelect) return;
-            const currentClass = classSelect.value;
-
-            const normSelectedGrade = normalizeArabicText(selectedGrade);
-            const matchingClasses = [...new Set(
-                studentsDB
-                    .filter(s => !selectedGrade || normalizeArabicText(s.grade) === normSelectedGrade)
-                    .map(s => String(s.classSection || '').trim())
-                    .filter(c => c && c !== 'أ')
-            )];
-
-            const fallbackClasses = ['1', '2', '3', '4'];
-            const allClasses = matchingClasses.length > 0 ? matchingClasses : fallbackClasses;
-
-            classSelect.innerHTML = `<option value="">-- اختر الفصل / الشعبة --</option>` +
-                allClasses.map(c => {
-                    const count = studentsDB.filter(s => {
-                        const gOk = !selectedGrade || normalizeArabicText(s.grade) === normSelectedGrade;
-                        const cOk = normalizeArabicText(s.classSection) === normalizeArabicText(c);
-                        return gOk && cOk;
-                    }).length;
-                    const label = count > 0 ? `${c} (${count} طالب)` : c;
-                    return `<option value="${c}">${label}</option>`;
-                }).join('');
-
-            if (currentClass && allClasses.includes(currentClass)) {
-                classSelect.value = currentClass;
-            } else if (matchingClasses.length === 1) {
-                classSelect.value = matchingClasses[0];
-            }
-            populateStudentsDropdown();
-        }
-
-        function handleGradeChange() {
-            populateClasses();
-        }
-
-        function handleClassChange() {
-            populateStudentsDropdown();
-        }
-
-        function populateStudentsDropdown() {
-            const grade = document.getElementById('select-grade').value;
-            const cls = document.getElementById('select-class').value;
-            const studentSelect = document.getElementById('select-student');
-            if (!studentSelect) return;
-
-            if (!grade && !cls) {
-                studentSelect.innerHTML = `<option value="">-- اختر الصف والفصل أولاً لعرض طلاب الفصل (${studentsDB.length} طالب) --</option>`;
-                return;
-            }
-
-            const normGrade = normalizeArabicText(grade);
-            const normCls = normalizeArabicText(cls);
-
-            const filtered = studentsDB
-                .map((s, index) => ({ ...s, _idx: index }))
-                .filter(s => {
-                    const matchGrade = !grade || normalizeArabicText(s.grade) === normGrade;
-                    const matchClass = !cls || normalizeArabicText(s.classSection) === normCls;
-                    return matchGrade && matchClass;
-                });
-
-            if (filtered.length === 0) {
-                studentSelect.innerHTML = `<option value="">-- لا يوجد طلاب مسجلون في هذا الفصل (اكتب الاسم يدوياً بالأسفل) --</option>`;
-                return;
-            }
-
-            studentSelect.innerHTML = `<option value="">-- اختر الطالب من القائمة (${filtered.length} طالب) --</option>` +
-                filtered.map(s => `<option value="${s._idx}">${s.studentName} (${s.academicId || 'بدون رقم'})</option>`).join('');
-        }
-
-        function handleStudentPick() {
-            const idxVal = document.getElementById('select-student').value;
-            if (idxVal === '') return;
-
-            const student = studentsDB[Number(idxVal)];
-            if (!student) return;
-
-            document.getElementById('input-student-name').value = student.studentName || '';
-            document.getElementById('input-academic-id').value = student.academicId || '';
-            document.getElementById('input-guardian-name').value = student.guardianName || '';
-            document.getElementById('input-guardian-phone').value = student.guardianPhone || '';
-
-            if (student.grade) {
-                document.getElementById('select-grade').value = student.grade;
-                populateClasses();
-            }
-            if (student.classSection) {
-                document.getElementById('select-class').value = student.classSection;
-                populateStudentsDropdown();
-                document.getElementById('select-student').value = idxVal;
-            }
-            showToast(`تم جلب بيانات الطالب: ${student.studentName}`, 'success');
-        }
-
-        /* =========================================================
-           استيراد وتصدير Excel (مع محرك بديل مدمج يعمل دائماً)
-           ========================================================= */
-        function getFlexibleColumnValue(rowObj, possibleKeys) {
-            const keys = Object.keys(rowObj);
-            for (const target of possibleKeys) {
-                const normTarget = normalizeArabicText(target);
-                const foundKey = keys.find(k => normalizeArabicText(k) === normTarget || normalizeArabicText(k).includes(normTarget));
-                if (foundKey && String(rowObj[foundKey]).trim() !== '') {
-                    return String(rowObj[foundKey]).trim();
-                }
+          const getCell = (row, keywords) => {
+            const keys = Object.keys(row);
+            for (const kw of keywords) {
+              const foundKey = keys.find(k => k.trim().replace(/\s+/g, ' ').includes(kw));
+              if (foundKey && String(row[foundKey]).trim() !== '') {
+                return String(row[foundKey]).trim();
+              }
             }
             return '';
-        }
+          };
 
-        function downloadStudentExcelTemplate() {
-            const rows = [
-                ['اسم الطالب', 'الرقم الأكاديمي', 'الصف', 'الفصل', 'اسم ولي الأمر', 'جوال ولي الأمر'],
-                ['ليان محمد سعد القحطاني', '4470011', 'رياض الأطفال', '1', 'محمد سعد القحطاني', '0550000011'],
-                ['عبدالله محمد سعد القحطاني', '4470501', 'الأول الثانوي', '1', 'محمد سعد القحطاني', '0550000001'],
-                ['فهد خالد علي الشهراني', '4470502', 'الثاني الثانوي', '2', 'خالد علي الشهراني', '0550000002'],
-                ['سلمان فهد محمد العتيبي', '4470503', 'الثالث الثانوي', '3', 'فهد محمد العتيبي', '0550000003']
-            ];
+          const parsed = rows.map(r => ({
+            studentName: getCell(r, ['اسم الطالب', 'الطالب', 'الاسم', 'studentName']),
+            academicId: getCell(r, ['الرقم الأكاديمي', 'الرقم الاكاديمي', 'الأكاديمي', 'اكاديمي', 'academicId']),
+            grade: getCell(r, ['الصف', 'الصف الدراسي', 'المرحلة', 'grade']),
+            classSection: getCell(r, ['الفصل', 'الشعبة', 'فصل', 'شعبة', 'class']),
+            guardianName: getCell(r, ['اسم ولي الأمر', 'ولي الأمر', 'ولي الامر', 'المستلم', 'guardianName']),
+            guardianPhone: getCell(r, ['جوال', 'هاتف', 'رقم الجوال', 'phone'])
+          })).filter(s => s.studentName !== '');
 
-            if (typeof XLSX !== 'undefined') {
-                const ws = XLSX.utils.aoa_to_sheet(rows);
-                ws['!cols'] = [{ wch: 30 }, { wch: 16 }, { wch: 22 }, { wch: 12 }, { wch: 28 }, { wch: 16 }];
-                const wb = XLSX.utils.book_new();
-                if (!wb.Workbook) wb.Workbook = {};
-                wb.Workbook.Views = [{ RTL: true }];
-                XLSX.utils.book_append_sheet(wb, ws, 'بيانات_الطلاب');
-                XLSX.writeFile(wb, 'قالب_بيانات_الطلاب_للاستئذان.xlsx');
-            } else {
-                const csv = '\uFEFF' + rows.map(r => r.map(c => `"${c}"`).join(',')).join('\n');
-                triggerFileDownload(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), 'قالب_بيانات_الطلاب_للاستئذان.csv');
+          if (parsed.length === 0) {
+            showToast('تأكد من وجود عمود (اسم الطالب) في ملف الإكسل');
+            return;
+          }
+
+          studentsDB = parsed;
+          saveAllSchoolState();
+          applySettingsUI();
+          populateGrades();
+
+          if (studentsDB[0].grade) {
+            document.getElementById('grade').value = studentsDB[0].grade;
+            populateClasses();
+            if (studentsDB[0].classSection) {
+              document.getElementById('classSection').value = studentsDB[0].classSection;
+              populateStudentsDropdown();
             }
-            showToast('تم تنزيل قالب بيانات الطلاب بنجاح!', 'success');
+          }
+
+          showToast(`تم استيراد ${studentsDB.length} طالب بنجاح وظهورهم في القوائم!`);
+        } catch (err) {
+          showToast('تعذرت قراءة الملف، تأكد من أنه بصيغة Excel صحيحة');
         }
+        event.target.value = '';
+      };
+      reader.readAsArrayBuffer(file);
+    }
 
-        function handleImportStudentsExcel(event) {
-            const file = event.target.files[0];
-            if (!file) return;
+    function resetSampleStudents() {
+      studentsDB = [...DEFAULT_STUDENTS];
+      saveAllSchoolState();
+      applySettingsUI();
+      populateGrades();
+      showToast('تمت استعادة البيانات التجريبية للطلاب');
+    }
 
-            const reader = new FileReader();
-            reader.onload = function (e) {
-                try {
-                    let parsed = [];
-                    if (typeof XLSX !== 'undefined' && !file.name.toLowerCase().endsWith('.csv')) {
-                        const data = new Uint8Array(e.target.result);
-                        const wb = XLSX.read(data, { type: 'array' });
-                        const sheet = wb.Sheets[wb.SheetNames[0]];
-                        const jsonRows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
-                        parsed = jsonRows.map(r => ({
-                            studentName: getFlexibleColumnValue(r, ['اسم الطالب', 'الاسم الرباعي', 'الاسم', 'studentName']),
-                            academicId: getFlexibleColumnValue(r, ['الرقم الأكاديمي', 'الرقم الاكاديمي', 'رقم الهوية', 'السجل المدني', 'academicId']),
-                            grade: getFlexibleColumnValue(r, ['الصف', 'الصف الدراسي', 'المرحلة', 'grade']),
-                            classSection: getFlexibleColumnValue(r, ['الفصل', 'الشعبة', 'الفصل / الشعبة', 'classSection', 'class']),
-                            guardianName: getFlexibleColumnValue(r, ['اسم ولي الأمر', 'ولي الأمر', 'المستلم', 'guardianName']),
-                            guardianPhone: getFlexibleColumnValue(r, ['جوال ولي الأمر', 'رقم الجوال', 'الجوال', 'guardianPhone', 'phone'])
-                        }));
-                    } else {
-                        const text = new TextDecoder('utf-8').decode(e.target.result);
-                        const lines = text.split(/\r?\n/).filter(l => l.trim() !== '');
-                        for (let i = 1; i < lines.length; i++) {
-                            const cols = lines[i].split(',').map(c => c.replace(/^"|"$/g, '').trim());
-                            if (cols[0]) {
-                                parsed.push({
-                                    studentName: cols[0] || '',
-                                    academicId: cols[1] || '',
-                                    grade: cols[2] || '',
-                                    classSection: cols[3] || '',
-                                    guardianName: cols[4] || '',
-                                    guardianPhone: cols[5] || ''
-                                });
-                            }
-                        }
-                    }
+    function exportToExcel() {
+      const filtered = getFilteredRecords();
+      if (filtered.length === 0) {
+        showToast('لا توجد سجلات لتصديرها حالياً');
+        return;
+      }
 
-                    parsed = parsed.filter(s => s.studentName !== '');
-                    if (parsed.length === 0) {
-                        showToast('لم يتم العثور على بيانات طلاب صالحة في الملف', 'error');
-                        return;
-                    }
+      const rows = filtered.map((r, i) => ({
+        'م': i + 1,
+        'رقم التصريح': r.id,
+        'التاريخ': r.date,
+        'الرقم الأكاديمي': r.academicId,
+        'اسم الطالب': r.studentName,
+        'الصف': r.grade,
+        'الفصل': r.classSection,
+        'سبب الاستئذان': r.reason,
+        'الوكيل المصرّح': r.deputyName,
+        'اسم المستلم': r.guardianName,
+        'صلة القرابة': r.relation,
+        'جوال ولي الأمر': r.guardianPhone,
+        'وقت الطلب': r.requestTime,
+        'وقت الخروج': r.exitTime,
+        'الموظف الإداري': r.adminName || '-',
+        'الحالة': r.status === 'approved' ? 'تم الخروج' : r.status === 'rejected' ? 'مرفوض' : 'بانتظار الاعتماد'
+      }));
 
-                    studentsDB = parsed;
-                    localStorage.setItem(STORAGE_STUDENTS, JSON.stringify(studentsDB));
-                    populateGrades();
-                    applySettingsToUI();
+      downloadExcelFile([{
+        name: 'سجل_استئذان_الطلاب',
+        rows,
+        cols: [
+          { wch: 6 }, { wch: 14 }, { wch: 14 }, { wch: 16 }, { wch: 28 },
+          { wch: 18 }, { wch: 10 }, { wch: 22 }, { wch: 20 }, { wch: 24 },
+          { wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 22 }, { wch: 16 }
+        ]
+      }], `تقرير_استئذان_الطلاب_${new Date().toISOString().split('T')[0]}.xlsx`);
 
-                    // تحديد أول صف وفصل مستورد تلقائياً لإظهار الطلاب فوراً للمستخدم
-                    if (studentsDB[0].grade) {
-                        document.getElementById('select-grade').value = studentsDB[0].grade;
-                        populateClasses();
-                        if (studentsDB[0].classSection) {
-                            document.getElementById('select-class').value = studentsDB[0].classSection;
-                            populateStudentsDropdown();
-                        }
-                    }
+      showToast('تم تصدير ملف Excel بنجاح!');
+    }
 
-                    closeSettingsModal();
-                    showToast(`تم استيراد ${studentsDB.length} طالب وتحديث قوائم الصفوف والفصول بنجاح!`, 'success');
-                } catch (err) {
-                    showToast('تعذر قراءة الملف، تأكد من استخدام قالب Excel الصحيح', 'error');
-                }
-                event.target.value = '';
-            };
-            reader.readAsArrayBuffer(file);
-        }
+    /* =========================================================
+       SUBMIT PERMISSION & ADMIN ACTIONS
+       ========================================================= */
+    function submitPermission(e) {
+      e.preventDefault();
+      const now = new Date();
+      const newReq = {
+        id: 'PRM-' + Math.floor(1000 + Math.random() * 9000),
+        date: now.toISOString().split('T')[0],
+        requestTime: now.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' }),
+        exitTime: '-',
+        studentName: document.getElementById('studentName').value.trim(),
+        academicId: document.getElementById('academicId').value.trim() || '-',
+        grade: document.getElementById('grade').value,
+        classSection: document.getElementById('classSection').value.trim(),
+        guardianName: document.getElementById('guardianName').value.trim(),
+        relation: document.getElementById('relation').value,
+        guardianPhone: document.getElementById('guardianPhone').value.trim(),
+        deputyName: document.getElementById('deputyName').value.trim(),
+        reason: document.getElementById('reason').value,
+        deputyNotes: document.getElementById('deputyNotes').value.trim() || 'لا توجد ملاحظات',
+        adminName: '',
+        adminNotes: '',
+        status: 'pending'
+      };
 
-        function restoreDefaultStudents() {
-            studentsDB = [...DEFAULT_STUDENTS];
-            localStorage.setItem(STORAGE_STUDENTS, JSON.stringify(studentsDB));
-            populateGrades();
-            applySettingsToUI();
-            showToast('تمت استعادة قائمة الطلاب التجريبية', 'info');
-        }
+      records.unshift(newReq);
+      saveAllSchoolState();
+      playNotificationSound();
+      showToast(`تم إرسال طلب استئذان (${newReq.studentName}) إلى الموظف الإداري`);
 
-        function exportRecordsToExcel() {
-            const filtered = getFilteredRecords();
-            if (filtered.length === 0) {
-                showToast('لا توجد سجلات لتصديرها حالياً', 'warning');
-                return;
-            }
+      document.getElementById('studentSelect').value = '';
+      document.getElementById('studentName').value = '';
+      document.getElementById('academicId').value = '';
+      document.getElementById('guardianName').value = '';
+      document.getElementById('guardianPhone').value = '';
+      document.getElementById('deputyNotes').value = '';
+    }
 
-            const statusMap = { approved: 'تم الخروج', pending: 'بانتظار البوابة', rejected: 'مرفوض' };
-            const headers = ['م', 'رقم التصريح', 'التاريخ', 'الرقم الأكاديمي', 'اسم الطالب', 'الصف', 'الفصل', 'سبب الاستئذان', 'الوكيل المصرّح', 'اسم المستلم', 'صلة القرابة', 'جوال ولي الأمر', 'وقت الطلب', 'وقت الخروج', 'الموظف الإداري', 'الحالة'];
-            const dataRows = filtered.map((r, i) => [
-                i + 1, r.id, r.date, r.academicId, r.studentName, r.grade, r.classSection,
-                r.reason, r.deputyName, r.guardianName, r.relation, r.guardianPhone,
-                r.requestTime, r.exitTime, r.adminName || '-', statusMap[r.status] || r.status
-            ]);
+    function handleDecision(id, decision) {
+      if (currentSession.role !== 'admin') {
+        showToast('عذراً، اعتماد خروج الطلاب متاح للموظف الإداري فقط!');
+        return;
+      }
 
-            if (typeof XLSX !== 'undefined') {
-                const ws = XLSX.utils.aoa_to_sheet([headers, ...dataRows]);
-                ws['!cols'] = [
-                    { wch: 5 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 28 }, { wch: 16 },
-                    { wch: 8 }, { wch: 20 }, { wch: 20 }, { wch: 24 }, { wch: 12 }, { wch: 14 },
-                    { wch: 11 }, { wch: 11 }, { wch: 22 }, { wch: 14 }
-                ];
-                const wb = XLSX.utils.book_new();
-                if (!wb.Workbook) wb.Workbook = {};
-                wb.Workbook.Views = [{ RTL: true }];
-                XLSX.utils.book_append_sheet(wb, ws, 'سجل_الاستئذان');
-                XLSX.writeFile(wb, `تقرير_استئذان_الطلاب_${getTodayISO()}.xlsx`);
-            } else {
-                const csv = '\uFEFF' + [headers, ...dataRows]
-                    .map(row => row.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
-                    .join('\n');
-                triggerFileDownload(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), `تقرير_استئذان_الطلاب_${getTodayISO()}.csv`);
-            }
-            showToast('تم تصدير تقرير الإكسل بنجاح!', 'success');
-        }
+      const idx = records.findIndex(r => r.id === id);
+      if (idx === -1) return;
 
-        function triggerFileDownload(blob, filename) {
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-        }
+      const now = new Date();
+      records[idx].status = decision;
+      records[idx].adminName = settings.adminName;
+      records[idx].adminNotes = decision === 'approved' ? 'تم التحقق من هوية المستلم والسماح بالخروج' : 'مرفوض من الإدارة';
+      records[idx].exitTime = decision === 'approved'
+        ? now.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })
+        : '-';
 
-        /* =========================================================
-           إرسال الطلبات وقرارات الموظف الإداري وتحديث الواجهات
-           ========================================================= */
-        function playBellSound() {
-            try {
-                const ctx = new (window.AudioContext || window.webkitAudioContext)();
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(880, ctx.currentTime);
-                gain.gain.setValueAtTime(0.08, ctx.currentTime);
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.start();
-                osc.stop(ctx.currentTime + 0.16);
-            } catch (e) {}
-        }
+      saveAllSchoolState();
+      showToast(
+        decision === 'approved'
+          ? `تم اعتماد خروج الطالب: ${records[idx].studentName}`
+          : `تم رفض طلب الطالب: ${records[idx].studentName}`
+      );
 
-        function handleCreateLeaveRequest(e) {
-            e.preventDefault();
-            const newReq = {
-                id: 'PRM-' + Math.floor(1000 + Math.random() * 9000),
-                date: getTodayISO(),
-                requestTime: getTimeNow(),
-                exitTime: '-',
-                studentName: document.getElementById('input-student-name').value.trim(),
-                academicId: document.getElementById('input-academic-id').value.trim(),
-                grade: document.getElementById('select-grade').value,
-                classSection: document.getElementById('select-class').value,
-                guardianName: document.getElementById('input-guardian-name').value.trim(),
-                relation: document.getElementById('input-relation').value,
-                guardianPhone: document.getElementById('input-guardian-phone').value.trim(),
-                deputyName: document.getElementById('input-deputy-name').value.trim(),
-                reason: document.getElementById('input-reason').value,
-                deputyNotes: document.getElementById('input-deputy-notes').value.trim() || 'لا توجد ملاحظات',
-                adminName: '',
-                adminNotes: '',
-                status: 'pending'
-            };
+      if (decision === 'approved') {
+        openPermitModal(id);
+      }
+    }
 
-            records.unshift(newReq);
-            localStorage.setItem(STORAGE_RECORDS, JSON.stringify(records));
-            playBellSound();
-            refreshAllViews();
-            showToast(`تم إرسال طلب استئذان الطالب (${newReq.studentName}) إلى الموظف الإداري`, 'success');
+    function refreshAllViews() {
+      const today = new Date().toISOString().split('T')[0];
+      const pendingCount = records.filter(r => r.status === 'pending').length;
+      const approvedToday = records.filter(r => r.status === 'approved' && r.date === today).length;
 
-            document.getElementById('select-student').value = '';
-            document.getElementById('input-student-name').value = '';
-            document.getElementById('input-academic-id').value = '';
-            document.getElementById('input-guardian-name').value = '';
-            document.getElementById('input-guardian-phone').value = '';
-            document.getElementById('input-deputy-notes').value = '';
-        }
+      const badge = document.getElementById('pending-badge');
+      badge.textContent = pendingCount;
+      badge.classList.toggle('pulse', pendingCount > 0);
 
-        function openDecisionModal(id, type) {
-            const req = records.find(r => r.id === id);
-            if (!req) return;
-            pendingDecision = { id, type };
+      document.getElementById('admin-stat-pending').textContent = pendingCount;
+      document.getElementById('admin-stat-approved').textContent = approvedToday;
 
-            const header = document.getElementById('decision-header');
-            const title = document.getElementById('decision-title');
-            const desc = document.getElementById('decision-desc');
-            const btn = document.getElementById('decision-confirm-btn');
-            document.getElementById('decision-note').value = '';
+      renderDeputyList();
+      renderAdminCards();
+      renderReports();
+    }
 
-            if (type === 'approved') {
-                header.className = 'px-5 py-3.5 text-white font-black flex items-center justify-between bg-emerald-700';
-                title.textContent = 'تأكيد السماح بخروج الطالب';
-                desc.textContent = `اعتماد خروج الطالب: ${req.studentName} برفقة (${req.guardianName} - ${req.relation}).`;
-                btn.className = 'px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-black shadow';
-                btn.textContent = 'السماح بالخروج وطباعة التصريح';
-            } else {
-                header.className = 'px-5 py-3.5 text-white font-black flex items-center justify-between bg-rose-700';
-                title.textContent = 'رفض طلب الاستئذان';
-                desc.textContent = `سيتم رفض طلب استئذان الطالب: ${req.studentName} وإشعار الوكيل.`;
-                btn.className = 'px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-black shadow';
-                btn.textContent = 'تأكيد الرفض';
-            }
+    function renderDeputyList() {
+      const container = document.getElementById('deputy-list');
+      const today = new Date().toISOString().split('T')[0];
+      const todayRecords = records.filter(r => r.date === today);
+      document.getElementById('deputy-today-count').textContent = `${todayRecords.length} طلبات اليوم`;
 
-            document.getElementById('decision-modal').classList.remove('hidden');
-        }
+      if (todayRecords.length === 0) {
+        container.innerHTML = `<p class="hint">لا توجد طلبات مسجلة اليوم.</p>`;
+        return;
+      }
 
-        function closeDecisionModal() {
-            document.getElementById('decision-modal').classList.add('hidden');
-            pendingDecision = { id: null, type: null };
-        }
+      container.innerHTML = todayRecords.map(r => `
+        <div class="req-item">
+          <div>
+            <h4>${r.studentName} <small>(${r.grade} - ${r.classSection})</small></h4>
+            <p>الرقم الأكاديمي: ${r.academicId} | المستلم: ${r.guardianName} (${r.relation}) | الوقت: ${r.requestTime}</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:0.45rem;">
+            ${getStatusBadge(r.status)}
+            ${r.status === 'approved' ? `<button class="btn btn-outline btn-sm" onclick="openPermitModal('${r.id}')" title="طباعة التصريح"><i class="fa-solid fa-print"></i></button>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
 
-        function submitDecision() {
-            const { id, type } = pendingDecision;
-            if (!id || !type) return;
+    function renderAdminCards() {
+      const pendingGrid = document.getElementById('admin-pending-grid');
+      const processedGrid = document.getElementById('admin-processed-grid');
+      const today = new Date().toISOString().split('T')[0];
 
-            const idx = records.findIndex(r => r.id === id);
-            if (idx === -1) return;
+      const pending = records.filter(r => r.status === 'pending');
+      const processed = records.filter(r => r.status !== 'pending' && r.date === today);
 
-            const note = document.getElementById('decision-note').value.trim();
-            records[idx].status = type;
-            records[idx].adminName = settings.adminName;
-            records[idx].adminNotes = note || (type === 'approved' ? 'تم التحقق من هوية المستلم والسماح بالخروج' : 'مرفوض من الإدارة');
-            records[idx].exitTime = type === 'approved' ? getTimeNow() : '-';
+      pendingGrid.innerHTML = pending.length === 0
+        ? `<div class="card"><p class="hint">لا توجد طلبات بانتظار السماح بالخروج حالياً.</p></div>`
+        : pending.map(r => `
+          <div class="admin-card">
+            <div class="admin-card-top">
+              <div>
+                <h4>${r.studentName}</h4>
+                <small class="hint">${r.grade} - فصل ${r.classSection} | الرقم الأكاديمي: ${r.academicId}</small>
+              </div>
+              ${getStatusBadge(r.status)}
+            </div>
+            <div class="admin-card-details">
+              <div><strong>المستلم:</strong> ${r.guardianName} (${r.relation}) - ${r.guardianPhone}</div>
+              <div><strong>سبب الاستئذان:</strong> ${r.reason}</div>
+              <div><strong>الوكيل المصرّح:</strong> ${r.deputyName} (الساعة ${r.requestTime})</div>
+              <div><strong>ملاحظة الوكيل:</strong> ${r.deputyNotes}</div>
+            </div>
+            <div class="admin-card-actions">
+              <button class="btn btn-success" style="flex:1" onclick="handleDecision('${r.id}', 'approved')">
+                <i class="fa-solid fa-check"></i> السماح بالخروج وطباعة التصريح
+              </button>
+              <button class="btn btn-danger" onclick="handleDecision('${r.id}', 'rejected')">
+                <i class="fa-solid fa-xmark"></i> رفض
+              </button>
+            </div>
+          </div>
+        `).join('');
 
-            localStorage.setItem(STORAGE_RECORDS, JSON.stringify(records));
-            closeDecisionModal();
-            refreshAllViews();
+      processedGrid.innerHTML = processed.length === 0
+        ? `<div class="card"><p class="hint">لا توجد طلبات معالجة اليوم بعد.</p></div>`
+        : processed.map(r => `
+          <div class="admin-card ${r.status}">
+            <div class="admin-card-top">
+              <div>
+                <h4>${r.studentName}</h4>
+                <small class="hint">${r.grade} - فصل ${r.classSection} | الأكاديمي: ${r.academicId}</small>
+              </div>
+              ${getStatusBadge(r.status)}
+            </div>
+            <div class="admin-card-details">
+              <div><strong>المستلم:</strong> ${r.guardianName} (${r.relation})</div>
+              <div><strong>وقت الخروج الفعلي:</strong> ${r.exitTime}</div>
+              <div><strong>الموظف الإداري:</strong> ${r.adminName}</div>
+            </div>
+            <div class="admin-card-actions">
+              ${r.status === 'approved' ? `
+                <button class="btn btn-primary btn-sm" style="width:100%" onclick="openPermitModal('${r.id}')">
+                  <i class="fa-solid fa-print"></i> معاينة وطباعة تصريح الخروج
+                </button>` : `<span class="hint">السبب: ${r.adminNotes}</span>`}
+            </div>
+          </div>
+        `).join('');
+    }
 
-            if (type === 'approved') {
-                showToast(`تم السماح بخروج الطالب: ${records[idx].studentName}`, 'success');
-                openPermitModal(id);
-            } else {
-                showToast(`تم رفض طلب الطالب: ${records[idx].studentName}`, 'warning');
-            }
-        }
+    function getFilteredRecords() {
+      const query = document.getElementById('search-input').value.trim().toLowerCase();
+      const status = document.getElementById('filter-status').value;
+      const date = document.getElementById('filter-date').value;
 
-        function getStatusPill(status) {
-            if (status === 'approved') {
-                return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800"><i class="fa-solid fa-check"></i> تم الخروج</span>`;
-            }
-            if (status === 'rejected') {
-                return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-800"><i class="fa-solid fa-xmark"></i> مرفوض</span>`;
-            }
-            return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800"><i class="fa-solid fa-clock"></i> بانتظار البوابة</span>`;
-        }
+      return records.filter(r => {
+        const matchQuery = !query ||
+          r.studentName.toLowerCase().includes(query) ||
+          String(r.academicId).toLowerCase().includes(query) ||
+          r.guardianName.toLowerCase().includes(query);
+        const matchStatus = status === 'all' || r.status === status;
+        const matchDate = !date || r.date === date;
+        return matchQuery && matchStatus && matchDate;
+      });
+    }
 
-        function refreshAllViews() {
-            const today = getTodayISO();
-            const pendingCount = records.filter(r => r.status === 'pending').length;
-            const approvedTodayCount = records.filter(r => r.status === 'approved' && r.date === today).length;
+    function renderReports() {
+      document.getElementById('rep-total').textContent = records.length;
+      document.getElementById('rep-approved').textContent = records.filter(r => r.status === 'approved').length;
+      document.getElementById('rep-pending').textContent = records.filter(r => r.status === 'pending').length;
+      document.getElementById('rep-rejected').textContent = records.filter(r => r.status === 'rejected').length;
 
-            const navBadge = document.getElementById('nav-pending-badge');
-            navBadge.textContent = pendingCount;
-            navBadge.classList.toggle('hidden', pendingCount === 0);
+      const filtered = getFilteredRecords();
+      const tbody = document.getElementById('reports-tbody');
 
-            document.getElementById('admin-pending-count').textContent = pendingCount;
-            document.getElementById('admin-approved-count').textContent = approvedTodayCount;
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="13" style="text-align:center;color:#64748b;">لا توجد بيانات مطابقة</td></tr>`;
+        return;
+      }
 
-            document.getElementById('stat-total').textContent = records.length;
-            document.getElementById('stat-approved').textContent = records.filter(r => r.status === 'approved').length;
-            document.getElementById('stat-pending').textContent = pendingCount;
-            document.getElementById('stat-rejected').textContent = records.filter(r => r.status === 'rejected').length;
+      tbody.innerHTML = filtered.map((r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${r.date}</td>
+          <td>${r.academicId}</td>
+          <td><strong>${r.studentName}</strong></td>
+          <td>${r.grade} (${r.classSection})</td>
+          <td>${r.reason}</td>
+          <td>${r.deputyName}</td>
+          <td>${r.guardianName} (${r.relation})</td>
+          <td>${r.requestTime}</td>
+          <td>${r.exitTime}</td>
+          <td>${r.adminName || '-'}</td>
+          <td>${getStatusBadge(r.status)}</td>
+          <td>
+            ${r.status === 'approved' ? `<button class="btn btn-outline btn-sm" onclick="openPermitModal('${r.id}')"><i class="fa-solid fa-print"></i></button>` : '-'}
+          </td>
+        </tr>
+      `).join('');
+    }
 
-            renderDeputyTodayList();
-            renderAdminCards();
-            renderReportsTable();
-        }
+    function getStatusBadge(status) {
+      if (status === 'approved') return `<span class="status-badge status-approved">تم الخروج</span>`;
+      if (status === 'rejected') return `<span class="status-badge status-rejected">مرفوض</span>`;
+      return `<span class="status-badge status-pending">بانتظار البوابة</span>`;
+    }
 
-        function renderDeputyTodayList() {
-            const container = document.getElementById('deputy-today-list');
-            const today = getTodayISO();
-            const todayList = records.filter(r => r.date === today);
-            document.getElementById('deputy-today-pill').textContent = `${todayList.length} طلبات اليوم`;
+    /* =========================================================
+       UNIFIED OFFICIAL HEADER + DOUBLE FRAME FOR PERMIT & REPORT
+       ========================================================= */
+    function buildUnifiedOfficialHeader(leftTopLine, leftBottomLine) {
+      return `
+        <div class="unified-official-header">
+          <div class="header-right-info">
+            <div>المملكة العربية السعودية</div>
+            <div>وزارة التعليم</div>
+            <div>${settings.regionName}</div>
+            <div>${settings.schoolName}</div>
+          </div>
+          <div class="header-center-logo">
+            <img src="${MINISTRY_LOGO}" alt="شعار وزارة التعليم" onerror="this.style.display='none'" />
+          </div>
+          <div class="header-left-info">
+            <div>${leftTopLine}</div>
+            <div>${leftBottomLine}</div>
+          </div>
+        </div>
+      `;
+    }
 
-            if (todayList.length === 0) {
-                container.innerHTML = `<div class="text-center py-8 text-slate-400 text-sm font-bold">لا توجد طلبات استئذان مسجلة اليوم.</div>`;
-                return;
-            }
+    function buildPermitHTML(r) {
+      return `
+        <div class="official-doc-frame compact-permit">
+          <span class="corner-ornament corner-tl"></span>
+          <span class="corner-ornament corner-tr"></span>
+          <span class="corner-ornament corner-bl"></span>
+          <span class="corner-ornament corner-br"></span>
 
-            container.innerHTML = todayList.map(r => `
-                <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
-                    <div class="space-y-1">
-                        <div class="font-black text-sm text-slate-800">${r.studentName} <span class="text-xs font-bold text-blue-700">(${r.grade} - ${r.classSection})</span></div>
-                        <div class="text-xs text-slate-600">الرقم الأكاديمي: <strong>${r.academicId}</strong> | المستلم: <strong>${r.guardianName}</strong> (${r.relation})</div>
-                        <div class="text-xs text-slate-500">السبب: ${r.reason} | وقت الطلب: ${r.requestTime}</div>
-                    </div>
-                    <div class="flex flex-col items-end gap-1.5 shrink-0">
-                        ${getStatusPill(r.status)}
-                        ${r.status === 'approved' ? `<button onclick="openPermitModal('${r.id}')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-extrabold text-slate-700 flex items-center gap-1"><i class="fa-solid fa-print text-blue-600"></i> طباعة</button>` : ''}
-                    </div>
-                </div>
-            `).join('');
-        }
+          ${buildUnifiedOfficialHeader(
+            `رقم التصريح: ${r.id}`,
+            `التاريخ: ${r.date} | الخروج: ${r.exitTime}`
+          )}
 
-        function renderAdminCards() {
-            const pendingGrid = document.getElementById('admin-pending-grid');
-            const processedGrid = document.getElementById('admin-processed-grid');
-            const today = getTodayISO();
+          <div class="doc-banner-title">تصريح خروج طالب أثناء الدوام الرسمي</div>
 
-            const pending = records.filter(r => r.status === 'pending');
-            const processed = records.filter(r => r.status !== 'pending' && r.date === today);
+          <table class="permit-table">
+            <tr>
+              <td class="lbl">اسم الطالب</td>
+              <td>${r.studentName}</td>
+              <td class="lbl">الرقم الأكاديمي</td>
+              <td>${r.academicId}</td>
+            </tr>
+            <tr>
+              <td class="lbl">الصف والفصل</td>
+              <td>${r.grade} - (${r.classSection})</td>
+              <td class="lbl">سبب الاستئذان</td>
+              <td>${r.reason}</td>
+            </tr>
+            <tr>
+              <td class="lbl">المستلم وصلته</td>
+              <td>${r.guardianName} (${r.relation})</td>
+              <td class="lbl">جوال ولي الأمر</td>
+              <td>${r.guardianPhone}</td>
+            </tr>
+            <tr>
+              <td class="lbl">الوكيل المصرّح</td>
+              <td>${r.deputyName} (${r.requestTime})</td>
+              <td class="lbl">الموظف الإداري</td>
+              <td>${r.adminName || settings.adminName}</td>
+            </tr>
+          </table>
 
-            pendingGrid.innerHTML = pending.length === 0
-                ? `<div class="col-span-full bg-white rounded-2xl p-6 text-center border border-slate-200 text-slate-500 text-sm font-bold">لا توجد طلبات بانتظار السماح بالخروج حالياً.</div>`
-                : pending.map(r => `
-                    <div class="bg-white rounded-2xl p-4 border-2 border-amber-300 shadow-sm pending-card-pulse flex flex-col justify-between gap-3">
-                        <div>
-                            <div class="flex items-start justify-between gap-2 mb-2">
-                                <div>
-                                    <h4 class="font-black text-base text-slate-900">${r.studentName}</h4>
-                                    <p class="text-xs text-slate-500 font-bold">${r.grade} - فصل ${r.classSection} | الأكاديمي: <strong class="text-blue-700">${r.academicId}</strong></p>
-                                </div>
-                                ${getStatusPill(r.status)}
-                            </div>
-                            <div class="bg-slate-50 rounded-xl p-3 text-xs space-y-1.5 text-slate-700 border border-slate-200/70">
-                                <div><strong>المستلم:</strong> ${r.guardianName} (${r.relation}) — <span dir="ltr">${r.guardianPhone}</span></div>
-                                <div><strong>سبب الاستئذان:</strong> ${r.reason}</div>
-                                <div><strong>الوكيل المصرّح:</strong> ${r.deputyName} (${r.requestTime})</div>
-                                <div><strong>ملاحظات الوكيل:</strong> ${r.deputyNotes}</div>
-                            </div>
-                        </div>
-                        <div class="flex items-center gap-2 pt-1">
-                            <button onclick="openDecisionModal('${r.id}', 'approved')" class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-black shadow-sm flex items-center justify-center gap-1.5 transition">
-                                <i class="fa-solid fa-check"></i> السماح بالخروج وطباعة التصريح
-                            </button>
-                            <button onclick="openDecisionModal('${r.id}', 'rejected')" class="py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-black shadow-sm flex items-center justify-center gap-1 transition">
-                                <i class="fa-solid fa-xmark"></i> رفض
-                            </button>
-                        </div>
-                    </div>
-                `).join('');
+          <div class="permit-notes-line">
+            <strong>ملاحظات:</strong> ${r.deputyNotes} — ${r.adminNotes}
+          </div>
 
-            processedGrid.innerHTML = processed.length === 0
-                ? `<div class="col-span-full bg-white rounded-2xl p-6 text-center border border-slate-200 text-slate-500 text-sm font-bold">لا توجد طلبات معالجة اليوم بعد.</div>`
-                : processed.map(r => `
-                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col justify-between gap-3">
-                        <div>
-                            <div class="flex items-start justify-between gap-2 mb-2">
-                                <div>
-                                    <h4 class="font-black text-sm text-slate-900">${r.studentName}</h4>
-                                    <p class="text-xs text-slate-500">${r.grade} - فصل ${r.classSection} | الأكاديمي: ${r.academicId}</p>
-                                </div>
-                                ${getStatusPill(r.status)}
-                            </div>
-                            <div class="bg-slate-50 rounded-xl p-2.5 text-xs space-y-1 text-slate-700">
-                                <div><strong>المستلم:</strong> ${r.guardianName} (${r.relation})</div>
-                                <div><strong>وقت الخروج الفعلي:</strong> ${r.exitTime}</div>
-                                <div><strong>الموظف الإداري:</strong> ${r.adminName}</div>
-                            </div>
-                        </div>
-                        <div>
-                            ${r.status === 'approved'
-                                ? `<button onclick="openPermitModal('${r.id}')" class="w-full py-2 px-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-black flex items-center justify-center gap-1.5"><i class="fa-solid fa-print"></i> معاينة وطباعة التصريح</button>`
-                                : `<div class="text-xs text-rose-700 bg-rose-50 px-2.5 py-1.5 rounded-lg">سبب الرفض: ${r.adminNotes}</div>`}
-                        </div>
-                    </div>
-                `).join('');
-        }
+          <div class="permit-signatures">
+            <div>
+              <strong>وكيل شؤون الطلاب</strong>
+              <div class="sig-box"></div>
+              <small>${r.deputyName}</small>
+            </div>
+            <div>
+              <strong>الموظف الإداري (البوابة)</strong>
+              <div class="sig-box"></div>
+              <small>${r.adminName || settings.adminName}</small>
+            </div>
+            <div>
+              <strong>توقيع ولي الأمر المستلم</strong>
+              <div class="sig-box"></div>
+              <small>${r.guardianName}</small>
+            </div>
+          </div>
+        </div>
+      `;
+    }
 
-        function getFilteredRecords() {
-            const q = document.getElementById('filter-search').value.trim().toLowerCase();
-            const status = document.getElementById('filter-status').value;
-            const date = document.getElementById('filter-date').value;
+    function buildDetailedReportHTML() {
+      const filtered = getFilteredRecords();
+      const todayStr = new Date().toISOString().split('T')[0];
+      const totalCount = filtered.length;
+      const approvedCount = filtered.filter(r => r.status === 'approved').length;
+      const pendingCount = filtered.filter(r => r.status === 'pending').length;
+      const rejectedCount = filtered.filter(r => r.status === 'rejected').length;
 
-            return records.filter(r => {
-                const matchQ = !q ||
-                    r.studentName.toLowerCase().includes(q) ||
-                    String(r.academicId).toLowerCase().includes(q) ||
-                    r.guardianName.toLowerCase().includes(q);
-                const matchStatus = status === 'all' || r.status === status;
-                const matchDate = !date || r.date === date;
-                return matchQ && matchStatus && matchDate;
-            });
-        }
+      return `
+        <div class="official-doc-frame full-report">
+          <span class="corner-ornament corner-tl"></span>
+          <span class="corner-ornament corner-tr"></span>
+          <span class="corner-ornament corner-bl"></span>
+          <span class="corner-ornament corner-br"></span>
 
-        function renderReportsTable() {
-            const tbody = document.getElementById('reports-tbody');
-            const filtered = getFilteredRecords();
+          ${buildUnifiedOfficialHeader(
+            `تاريخ التقرير: ${todayStr}`,
+            `إجمالي السجلات: ${totalCount} سجل`
+          )}
 
-            if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="12" class="py-8 text-center text-slate-400 font-bold">لا توجد سجلات مطابقة لمعايير البحث</td></tr>`;
-                return;
-            }
+          <div class="doc-banner-title">تقرير وإحصائيات حركة استئذان الطلاب المفصل</div>
 
-            tbody.innerHTML = filtered.map((r, i) => `
-                <tr class="hover:bg-slate-50 transition">
-                    <td class="py-2.5 px-3">${i + 1}</td>
-                    <td class="py-2.5 px-3 whitespace-nowrap">${r.date}</td>
-                    <td class="py-2.5 px-3 font-black text-blue-800">${r.academicId}</td>
-                    <td class="py-2.5 px-3 text-right font-black text-slate-900">${r.studentName}</td>
-                    <td class="py-2.5 px-3 whitespace-nowrap">${r.grade} (${r.classSection})</td>
-                    <td class="py-2.5 px-3">${r.reason}</td>
-                    <td class="py-2.5 px-3">${r.deputyName}</td>
-                    <td class="py-2.5 px-3">${r.guardianName} (${r.relation})</td>
-                    <td class="py-2.5 px-3 whitespace-nowrap">${r.exitTime}</td>
-                    <td class="py-2.5 px-3">${r.adminName || '-'}</td>
-                    <td class="py-2.5 px-3">${getStatusPill(r.status)}</td>
-                    <td class="py-2.5 px-3">
-                        ${r.status === 'approved'
-                            ? `<button onclick="openPermitModal('${r.id}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-blue-100 text-blue-700" title="معاينة وطباعة"><i class="fa-solid fa-print"></i></button>`
-                            : '-'}
-                    </td>
+          <div class="report-summary-strip">
+            <div class="rep-sum-box">
+              <strong>${totalCount}</strong>
+              <span>إجمالي الطلبات</span>
+            </div>
+            <div class="rep-sum-box">
+              <strong style="color:#15803d;">${approvedCount}</strong>
+              <span>تم السماح بالخروج</span>
+            </div>
+            <div class="rep-sum-box">
+              <strong style="color:#b45309;">${pendingCount}</strong>
+              <span>بانتظار الاعتماد</span>
+            </div>
+            <div class="rep-sum-box">
+              <strong style="color:#b91c1c;">${rejectedCount}</strong>
+              <span>مرفوضة</span>
+            </div>
+          </div>
+
+          <table class="report-print-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>الرقم الأكاديمي</th>
+                <th>التاريخ</th>
+                <th>اسم الطالب</th>
+                <th>الصف / الفصل</th>
+                <th>سبب الاستئذان</th>
+                <th>الوكيل</th>
+                <th>المستلم</th>
+                <th>وقت الطلب</th>
+                <th>وقت الخروج</th>
+                <th>الموظف الإداري</th>
+                <th>الحالة</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filtered.length === 0 ? `<tr><td colspan="12">لا توجد سجلات مطابقة</td></tr>` : filtered.map((r, idx) => `
+                <tr>
+                  <td>${idx + 1}</td>
+                  <td>${r.academicId}</td>
+                  <td>${r.date}</td>
+                  <td>${r.studentName}</td>
+                  <td>${r.grade} (${r.classSection})</td>
+                  <td>${r.reason}</td>
+                  <td>${r.deputyName}</td>
+                  <td>${r.guardianName} (${r.relation})</td>
+                  <td>${r.requestTime}</td>
+                  <td>${r.exitTime}</td>
+                  <td>${r.adminName || '-'}</td>
+                  <td>${r.status === 'approved' ? 'معتمد' : r.status === 'rejected' ? 'مرفوض' : 'انتظار'}</td>
                 </tr>
-            `).join('');
-        }
+              `).join('')}
+            </tbody>
+          </table>
 
-        /* =========================================================
-           بناء الترويسة الرسمية الموحدة والبرواز الهندسي (للتصريح والتقرير)
-           ========================================================= */
-        const MINISTRY_LOGO_URL = 'https://imgg.io/images/2026/10/08/3a569384448cf40c2b220b57f6fb5653.png';
+          <div class="report-footer-sigs">
+            <div>إعداد الموظف الإداري: ${settings.adminName}</div>
+            <div>وكيل شؤون الطلاب: ${settings.deputyName}</div>
+            <div>اعتماد مدير المدرسة: ${settings.principalName}</div>
+          </div>
+        </div>
+      `;
+    }
 
-        function buildOfficialHeaderHTML(leftLinesHTML) {
-            return `
-                <div style="display: grid; grid-template-columns: 1.2fr 0.8fr 1.2fr; align-items: center; border-bottom: 2.5px double #0f172a; padding-bottom: 10px; margin-bottom: 12px; gap: 8px;">
-                    <!-- العمود الأيمن: الجهة الرسمية واسم المدرسة -->
-                    <div style="text-align: right; font-size: 11.5px; line-height: 1.55; color: #0f172a;">
-                        <div style="font-weight: 900; font-size: 12.5px;">المملكة العربية السعودية</div>
-                        <div style="font-weight: 800;">وزارة التعليم</div>
-                        <div style="font-weight: 800;">الإدارة العامة للتعليم بمنطقة نجران</div>
-                        <div style="font-weight: 900; color: #1e3a8a; margin-top: 1px;">${settings.schoolName}</div>
-                    </div>
+    function openPermitModal(id) {
+      const r = records.find(item => item.id === id);
+      if (!r) return;
+      const html = buildPermitHTML(r);
+      document.getElementById('permit-preview-area').innerHTML = html;
+      document.getElementById('print-area').innerHTML = html;
+      document.getElementById('permit-modal').classList.add('open');
+    }
 
-                    <!-- العمود الأوسط: شعار وزارة التعليم الرسمي -->
-                    <div style="text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center;">
-                        <img src="${MINISTRY_LOGO_URL}" alt="شعار وزارة التعليم"
-                             style="max-height: 64px; max-width: 115px; width: auto; height: auto; object-fit: contain; mix-blend-mode: multiply;"
-                             onerror="this.style.display='none'">
-                    </div>
+    function closePermitModal() {
+      document.getElementById('permit-modal').classList.remove('open');
+    }
 
-                    <!-- العمود الأيسر: بيانات الوثيقة والتاريخ -->
-                    <div style="text-align: left; font-size: 11.5px; line-height: 1.6; color: #0f172a;">
-                        ${leftLinesHTML}
-                    </div>
-                </div>
-            `;
-        }
+    function openReportPreviewModal() {
+      const html = buildDetailedReportHTML();
+      document.getElementById('report-preview-area').innerHTML = html;
+      document.getElementById('print-area').innerHTML = html;
+      document.getElementById('report-preview-modal').classList.add('open');
+    }
 
-        function wrapWithOfficialFrame(innerContentHTML, maxWidth = '100%') {
-            return `
-                <div style="border: 3px solid #1e3a8a; border-radius: 10px; padding: 4px; background: #ffffff; max-width: ${maxWidth}; margin: 0 auto; box-sizing: border-box;">
-                    <div style="border: 1px solid #0f766e; border-radius: 7px; padding: 14px 18px; position: relative; background: #ffffff; color: #0f172a; font-family: 'Tajawal', sans-serif; font-weight: 700;">
-                        <!-- زوايا هندسية جمالية خفيفة -->
-                        <div style="position: absolute; top: 5px; right: 5px; width: 12px; height: 12px; border-top: 2.5px solid #1e3a8a; border-right: 2.5px solid #1e3a8a;"></div>
-                        <div style="position: absolute; top: 5px; left: 5px; width: 12px; height: 12px; border-top: 2.5px solid #1e3a8a; border-left: 2.5px solid #1e3a8a;"></div>
-                        <div style="position: absolute; bottom: 5px; right: 5px; width: 12px; height: 12px; border-bottom: 2.5px solid #1e3a8a; border-right: 2.5px solid #1e3a8a;"></div>
-                        <div style="position: absolute; bottom: 5px; left: 5px; width: 12px; height: 12px; border-bottom: 2.5px solid #1e3a8a; border-left: 2.5px solid #1e3a8a;"></div>
-                        ${innerContentHTML}
-                    </div>
-                </div>
-            `;
-        }
+    function closeReportPreviewModal() {
+      document.getElementById('report-preview-modal').classList.remove('open');
+    }
 
-        /* =========================================================
-           معاينة وطباعة تصريح الخروج الرسمي المدمج بالبرواز والشعار
-           ========================================================= */
-        function buildCompactPermitHTML(r) {
-            const leftInfo = `
-                <div style="font-weight: 900; color: #1e3a8a;">رقم التصريح: ${r.id}</div>
-                <div>التاريخ: <strong>${r.date}</strong></div>
-                <div>وقت الطلب: <strong>${r.requestTime}</strong></div>
-                <div>وقت الخروج: <strong style="color: #0f766e;">${r.exitTime}</strong></div>
-            `;
+    function triggerPrint() {
+      window.print();
+    }
 
-            const bodyHTML = `
-                ${buildOfficialHeaderHTML(leftInfo)}
+    /* =========================================================
+       SETTINGS MODAL
+       ========================================================= */
+    function openSettingsModal() {
+      document.getElementById('setting-region-name').value = settings.regionName;
+      document.getElementById('setting-school-name').value = settings.schoolName;
+      document.getElementById('setting-principal-name').value = settings.principalName;
+      document.getElementById('setting-admin-name').value = settings.adminName;
+      document.getElementById('setting-deputy-name').value = settings.deputyName;
+      document.getElementById('setting-deputy-pin').value = settings.deputyPin || '1111';
+      document.getElementById('setting-admin-pin').value = settings.adminPin || '2222';
+      document.getElementById('modal-students-count').textContent = studentsDB.length;
+      document.getElementById('settings-modal').classList.add('open');
+    }
 
-                <div style="text-align: center; margin-bottom: 10px;">
-                    <span style="display: inline-block; background: linear-gradient(to left, #eff6ff, #f0fdfa, #eff6ff); border: 1.5px solid #1e3a8a; color: #0f172a; padding: 4px 22px; border-radius: 6px; font-size: 14.5px; font-weight: 900;">
-                        تصريح خروج طالب أثناء الدوام الرسمي
-                    </span>
-                </div>
+    function closeSettingsModal() {
+      document.getElementById('settings-modal').classList.remove('open');
+    }
 
-                <!-- جدول البيانات المدمج -->
-                <table style="width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 8px;">
-                    <tr>
-                        <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; width: 20%; font-weight: 900;">اسم الطالب</td>
-                        <td style="border: 1px solid #64748b; padding: 5px 8px; width: 35%; font-weight: 900;">${r.studentName}</td>
-                        <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; width: 20%; font-weight: 900;">الرقم الأكاديمي</td>
-                        <td style="border: 1px solid #64748b; padding: 5px 8px; width: 25%; font-weight: 900; color: #1e3a8a;">${r.academicId}</td>
-                    </tr>
-                    <tr>
-                        <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; font-weight: 900;">الصف والفصل</td>
-                        <td style="border: 1px solid #64748b; padding: 5px 8px;">${r.grade} - (${r.classSection})</td>
-                        <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; font-weight: 900;">سبب الاستئذان</td>
-                        <td style="border: 1px solid #64748b; padding: 5px 8px;">${r.reason}</td>
-                    </tr>
-                    <tr>
-                        <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; font-weight: 900;">المستلم وصلته</td>
-                        <td style="border: 1px solid #64748b; padding: 5px 8px;">${r.guardianName} (${r.relation})</td>
-                        <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; font-weight: 900;">جوال ولي الأمر</td>
-                        <td style="border: 1px solid #64748b; padding: 5px 8px;" dir="ltr">${r.guardianPhone}</td>
-                    </tr>
-                    <tr>
-                        <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; font-weight: 900;">الوكيل المصرّح</td>
-                        <td style="border: 1px solid #64748b; padding: 5px 8px;">${r.deputyName}</td>
-                        <td style="border: 1px solid #64748b; background: #f8fafc; padding: 5px 8px; font-weight: 900;">الموظف الإداري</td>
-                        <td style="border: 1px solid #64748b; padding: 5px 8px;">${r.adminName || settings.adminName}</td>
-                    </tr>
-                </table>
+    function saveSettings() {
+      settings.regionName = document.getElementById('setting-region-name').value.trim() || settings.regionName;
+      settings.schoolName = document.getElementById('setting-school-name').value.trim() || settings.schoolName;
+      settings.principalName = document.getElementById('setting-principal-name').value.trim() || settings.principalName;
+      settings.adminName = document.getElementById('setting-admin-name').value.trim() || settings.adminName;
+      settings.deputyName = document.getElementById('setting-deputy-name').value.trim() || settings.deputyName;
+      settings.deputyPin = document.getElementById('setting-deputy-pin').value.trim() || '1111';
+      settings.adminPin = document.getElementById('setting-admin-pin').value.trim() || '2222';
 
-                <div style="font-size: 11.5px; background: #f8fafc; border: 1px solid #94a3b8; border-radius: 5px; padding: 4px 8px; margin-bottom: 10px;">
-                    <strong>ملاحظات:</strong> ${r.deputyNotes} — ${r.adminNotes}
-                </div>
+      saveAllSchoolState();
+      applySettingsUI();
+      closeSettingsModal();
+      showToast('تم حفظ الإعدادات ورموز الصلاحيات بنجاح');
+    }
 
-                <!-- التواقيع الثلاثة -->
-                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; font-size: 11.5px; border-top: 1px dashed #64748b; padding-top: 8px;">
-                    <div>
-                        <div style="font-weight: 900;">وكيل شؤون الطلاب</div>
-                        <div style="height: 26px; border-bottom: 1px solid #475569; margin: 2px 10px;"></div>
-                        <div>${r.deputyName}</div>
-                    </div>
-                    <div>
-                        <div style="font-weight: 900;">الموظف الإداري (البوابة)</div>
-                        <div style="height: 26px; border-bottom: 1px solid #475569; margin: 2px 10px;"></div>
-                        <div>${r.adminName || settings.adminName}</div>
-                    </div>
-                    <div>
-                        <div style="font-weight: 900;">توقيع ولي الأمر المستلم</div>
-                        <div style="height: 26px; border-bottom: 1px solid #475569; margin: 2px 10px;"></div>
-                        <div>${r.guardianName}</div>
-                    </div>
-                </div>
-            `;
+    function applySettingsUI() {
+      document.getElementById('school-subtitle').textContent = `${settings.schoolName} - ${settings.regionName}`;
+      document.getElementById('banner-admin-name').textContent = settings.adminName;
+      document.getElementById('deputyName').value = settings.deputyName;
+      document.getElementById('students-db-badge').textContent = `${studentsDB.length} طالب مسجل`;
+      document.getElementById('modal-students-count').textContent = studentsDB.length;
+    }
 
-            return wrapWithOfficialFrame(bodyHTML, '165mm');
-        }
-
-        function openPermitModal(id) {
-            const r = records.find(item => item.id === id);
-            if (!r) return;
-            const html = buildCompactPermitHTML(r);
-            document.getElementById('permit-preview-box').innerHTML = html;
-            document.getElementById('print-permit-container').innerHTML = html;
-            document.getElementById('permit-modal').classList.add('open');
-            document.getElementById('permit-modal').classList.remove('hidden');
-        }
-
-        function closePermitModal() {
-            document.getElementById('permit-modal').classList.add('hidden');
-        }
-
-        function triggerPermitPrint() {
-            document.body.classList.remove('print-mode-report');
-            document.body.classList.add('print-mode-permit');
-            window.print();
-            setTimeout(() => document.body.classList.remove('print-mode-permit'), 500);
-        }
-
-        /* =========================================================
-           معاينة وطباعة تقرير الإحصائيات المفصل بنفس الترويسة والبرواز
-           ========================================================= */
-        function buildDetailedReportHTML() {
-            const filtered = getFilteredRecords();
-            const todayDate = getTodayISO();
-            const timeNow = getTimeNow();
-            const statusMap = { approved: 'تم الخروج', pending: 'بانتظار البوابة', rejected: 'مرفوض' };
-
-            const totalCount = filtered.length;
-            const approvedCount = filtered.filter(r => r.status === 'approved').length;
-            const pendingCount = filtered.filter(r => r.status === 'pending').length;
-            const rejectedCount = filtered.filter(r => r.status === 'rejected').length;
-            const approvalRate = totalCount > 0 ? Math.round((approvedCount / totalCount) * 100) : 0;
-
-            const leftInfo = `
-                <div style="font-weight: 900; color: #1e3a8a;">التقرير الإحصائي المفصل</div>
-                <div>تاريخ الطباعة: <strong>${todayDate}</strong></div>
-                <div>وقت الطباعة: <strong>${timeNow}</strong></div>
-                <div>إجمالي السجلات: <strong style="color: #0f766e;">${totalCount}</strong></div>
-            `;
-
-            const reportInnerHTML = `
-                ${buildOfficialHeaderHTML(leftInfo)}
-
-                <div style="text-align: center; margin-bottom: 10px;">
-                    <span style="display: inline-block; background: linear-gradient(to left, #eff6ff, #f0fdfa, #eff6ff); border: 1.5px solid #1e3a8a; color: #0f172a; padding: 4px 24px; border-radius: 6px; font-size: 14.5px; font-weight: 900;">
-                        تقرير إحصائيات وحركة استئذان الطلاب المفصل
-                    </span>
-                </div>
-
-                <!-- ملخص بطاقات الإحصائيات داخل التقرير الرسمي -->
-                <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 12px; text-align: center;">
-                    <div style="border: 1.5px solid #cbd5e1; background: #f8fafc; border-radius: 6px; padding: 6px 4px;">
-                        <div style="font-size: 15px; font-weight: 900; color: #1e3a8a;">${totalCount}</div>
-                        <div style="font-size: 10.5px; color: #334155;">إجمالي الطلبات</div>
-                    </div>
-                    <div style="border: 1.5px solid #86efac; background: #f0fdf4; border-radius: 6px; padding: 6px 4px;">
-                        <div style="font-size: 15px; font-weight: 900; color: #15803d;">${approvedCount}</div>
-                        <div style="font-size: 10.5px; color: #166534;">تم السماح بالخروج</div>
-                    </div>
-                    <div style="border: 1.5px solid #fde047; background: #fefce8; border-radius: 6px; padding: 6px 4px;">
-                        <div style="font-size: 15px; font-weight: 900; color: #b45309;">${pendingCount}</div>
-                        <div style="font-size: 10.5px; color: #92400e;">بانتظار البوابة</div>
-                    </div>
-                    <div style="border: 1.5px solid #fecaca; background: #fef2f2; border-radius: 6px; padding: 6px 4px;">
-                        <div style="font-size: 15px; font-weight: 900; color: #b91c1c;">${rejectedCount}</div>
-                        <div style="font-size: 10.5px; color: #991b1b;">مرفوضة</div>
-                    </div>
-                    <div style="border: 1.5px solid #99f6e4; background: #f0fdfa; border-radius: 6px; padding: 6px 4px;">
-                        <div style="font-size: 15px; font-weight: 900; color: #0f766e;">${approvalRate}%</div>
-                        <div style="font-size: 10.5px; color: #115e59;">نسبة الاعتماد</div>
-                    </div>
-                </div>
-
-                <!-- جدول البيانات التفصيلي -->
-                <table style="width: 100%; border-collapse: collapse; font-size: 10.5px; text-align: center; margin-bottom: 14px;">
-                    <thead>
-                        <tr style="background: #1e3a8a; color: #ffffff; font-weight: 900;">
-                            <th style="border: 1px solid #334155; padding: 5px 4px;">#</th>
-                            <th style="border: 1px solid #334155; padding: 5px 4px;">التاريخ</th>
-                            <th style="border: 1px solid #334155; padding: 5px 4px;">الرقم الأكاديمي</th>
-                            <th style="border: 1px solid #334155; padding: 5px 6px; text-align: right;">اسم الطالب</th>
-                            <th style="border: 1px solid #334155; padding: 5px 4px;">الصف والفصل</th>
-                            <th style="border: 1px solid #334155; padding: 5px 4px;">سبب الاستئذان</th>
-                            <th style="border: 1px solid #334155; padding: 5px 4px;">الوكيل</th>
-                            <th style="border: 1px solid #334155; padding: 5px 4px;">المستلم</th>
-                            <th style="border: 1px solid #334155; padding: 5px 4px;">وقت الخروج</th>
-                            <th style="border: 1px solid #334155; padding: 5px 4px;">الموظف الإداري</th>
-                            <th style="border: 1px solid #334155; padding: 5px 4px;">الحالة</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${filtered.length === 0
-                            ? `<tr><td colspan="11" style="border: 1px solid #334155; padding: 12px; color: #64748b;">لا توجد سجلات مطابقة لمعايير التصفية الحالية</td></tr>`
-                            : filtered.map((r, i) => `
-                                <tr style="background: ${i % 2 === 0 ? '#ffffff' : '#f8fafc'};">
-                                    <td style="border: 1px solid #64748b; padding: 4px;">${i + 1}</td>
-                                    <td style="border: 1px solid #64748b; padding: 4px; white-space: nowrap;">${r.date}</td>
-                                    <td style="border: 1px solid #64748b; padding: 4px; font-weight: 900; color: #1e3a8a;">${r.academicId}</td>
-                                    <td style="border: 1px solid #64748b; padding: 4px 6px; text-align: right; font-weight: 900;">${r.studentName}</td>
-                                    <td style="border: 1px solid #64748b; padding: 4px;">${r.grade} (${r.classSection})</td>
-                                    <td style="border: 1px solid #64748b; padding: 4px;">${r.reason}</td>
-                                    <td style="border: 1px solid #64748b; padding: 4px;">${r.deputyName}</td>
-                                    <td style="border: 1px solid #64748b; padding: 4px;">${r.guardianName} (${r.relation})</td>
-                                    <td style="border: 1px solid #64748b; padding: 4px; white-space: nowrap;">${r.exitTime}</td>
-                                    <td style="border: 1px solid #64748b; padding: 4px;">${r.adminName || '-'}</td>
-                                    <td style="border: 1px solid #64748b; padding: 4px; font-weight: 900;">${statusMap[r.status] || r.status}</td>
-                                </tr>
-                            `).join('')}
-                    </tbody>
-                </table>
-
-                <!-- التوقيعات الرسمية في أسفل التقرير -->
-                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; text-align: center; font-size: 11.5px; border-top: 1.5px dashed #64748b; padding-top: 10px; margin-top: 8px;">
-                    <div>
-                        <div style="font-weight: 900;">الموظف الإداري (مُعد التقرير)</div>
-                        <div style="height: 26px; border-bottom: 1px solid #475569; margin: 2px 16px;"></div>
-                        <div style="font-weight: 900; color: #1e3a8a;">${settings.adminName}</div>
-                    </div>
-                    <div>
-                        <div style="font-weight: 900;">وكيل شؤون الطلاب</div>
-                        <div style="height: 26px; border-bottom: 1px solid #475569; margin: 2px 16px;"></div>
-                        <div style="font-weight: 900; color: #1e3a8a;">${settings.deputyName}</div>
-                    </div>
-                    <div>
-                        <div style="font-weight: 900;">يُعتمد / مدير المدرسة</div>
-                        <div style="height: 26px; border-bottom: 1px solid #475569; margin: 2px 16px;"></div>
-                        <div style="font-weight: 900; color: #1e3a8a;">${settings.principalName}</div>
-                    </div>
-                </div>
-            `;
-
-            return wrapWithOfficialFrame(reportInnerHTML, '100%');
-        }
-
-        function printDetailedReport() {
-            const html = buildDetailedReportHTML();
-            document.getElementById('report-preview-box').innerHTML = html;
-            document.getElementById('print-report-container').innerHTML = html;
-            document.getElementById('report-modal').classList.remove('hidden');
-        }
-
-        function closeReportModal() {
-            document.getElementById('report-modal').classList.add('hidden');
-        }
-
-        function triggerReportPrint() {
-            document.body.classList.remove('print-mode-permit');
-            document.body.classList.add('print-mode-report');
-            window.print();
-            setTimeout(() => document.body.classList.remove('print-mode-report'), 500);
-        }
-
-        /* =========================================================
-           نافذة الإعدادات وتعديل اسم الموظف الإداري
-           ========================================================= */
-        function openSettingsModal() {
-            document.getElementById('set-school-name').value = settings.schoolName;
-            document.getElementById('set-principal-name').value = settings.principalName;
-            document.getElementById('set-admin-name').value = settings.adminName;
-            document.getElementById('set-deputy-name').value = settings.deputyName;
-            document.getElementById('modal-students-total').textContent = studentsDB.length;
-            document.getElementById('settings-modal').classList.remove('hidden');
-        }
-
-        function closeSettingsModal() {
-            document.getElementById('settings-modal').classList.add('hidden');
-        }
-
-        function saveSystemSettings() {
-            settings.schoolName = document.getElementById('set-school-name').value.trim() || settings.schoolName;
-            settings.principalName = document.getElementById('set-principal-name').value.trim() || settings.principalName;
-            settings.adminName = document.getElementById('set-admin-name').value.trim() || settings.adminName;
-            settings.deputyName = document.getElementById('set-deputy-name').value.trim() || settings.deputyName;
-
-            localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(settings));
-            applySettingsToUI();
-            closeSettingsModal();
-            showToast('تم حفظ الإعدادات وتحديث اسم الموظف الإداري بنجاح!', 'success');
-        }
-
-        function applySettingsToUI() {
-            document.getElementById('header-school-name').textContent = settings.schoolName;
-            document.getElementById('admin-banner-name').textContent = settings.adminName;
-            document.getElementById('input-deputy-name').value = settings.deputyName;
-            document.getElementById('students-count-pill').textContent = `${studentsDB.length} طالب مسجل`;
-            document.getElementById('modal-students-total').textContent = studentsDB.length;
-        }
-
-        window.onload = initApp;
-    </script>
+    function clearAllRecords() {
+      records = [];
+      saveAllSchoolState();
+      showToast('تم مسح سجل الاستئذان');
+    }
+  </script>
 </body>
 </html>
