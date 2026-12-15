@@ -664,12 +664,27 @@
     .modal-content {
       background: #fff;
       border-radius: var(--radius);
-      width: 100%;
-      max-width: 640px;
+      width: 96%;
+      max-width: 720px;
       padding: 1.35rem;
       box-shadow: 0 22px 45px rgba(0,0,0,0.24);
       max-height: 92vh;
       overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    .modal-content.wide-report-modal {
+      max-width: 1080px;
+    }
+
+    .report-modal-box { max-width: 1080px; }
+
+    .permit-preview-wrapper {
+      background: #e2e8f0;
+      padding: 1.15rem;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      overflow-x: auto;
     }
 
     .report-modal-box { max-width: 920px; }
@@ -788,10 +803,23 @@
       outline: 1.5px solid #1e3a8a;
       outline-offset: -7px;
       border-radius: 8px;
-      padding: 1.15rem 1.3rem;
+      padding: 1.25rem 1.4rem;
       color: #0f172a;
       margin: 0 auto;
       box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
+      box-sizing: border-box;
+      width: 100%;
+    }
+
+    .official-doc-frame.compact-permit {
+      max-width: 660px;
+      padding: 1.1rem 1.25rem;
+    }
+
+    .official-doc-frame.full-report {
+      max-width: 100%;
+      width: 100%;
+      padding: 1.35rem 1.5rem;
     }
 
     .official-doc-frame.compact-permit {
@@ -1011,15 +1039,17 @@
     .report-print-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.78rem;
+      font-size: 0.74rem;
       margin-bottom: 0.85rem;
+      table-layout: auto;
     }
 
     .report-print-table th, .report-print-table td {
       border: 1px solid #64748b;
-      padding: 0.38rem 0.45rem;
+      padding: 0.34rem 0.32rem;
       text-align: center;
       font-weight: 700;
+      word-break: break-word;
     }
 
     .report-print-table th {
@@ -1421,16 +1451,16 @@
 
   <!-- Modal 1: Compact Exit Permit Preview & Print -->
   <div id="permit-modal" class="modal no-print">
-    <div class="modal-content">
+    <div id="permit-modal-dialog" class="modal-content">
       <div class="modal-header">
-        <h3><i class="fa-solid fa-print"></i> معاينة تصريح الخروج الرسمي</h3>
+        <h3 id="permit-modal-title"><i class="fa-solid fa-print"></i> معاينة تصريح الخروج الرسمي</h3>
         <button class="close-btn" onclick="closePermitModal()">&times;</button>
       </div>
       <div id="permit-preview-area" class="permit-preview-wrapper"></div>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="closePermitModal()">إغلاق</button>
         <button class="btn btn-primary" onclick="triggerPrint()">
-          <i class="fa-solid fa-print"></i> طباعة التصريح الآن
+          <i class="fa-solid fa-print"></i> طباعة الآن
         </button>
       </div>
     </div>
@@ -2637,6 +2667,10 @@
       const r = records.find(item => item.id === id);
       if (!r) return;
       const html = buildPermitHTML(r);
+      const dialog = document.getElementById('permit-modal-dialog');
+      if (dialog) dialog.classList.remove('wide-report-modal');
+      const titleEl = document.getElementById('permit-modal-title');
+      if (titleEl) titleEl.innerHTML = `<i class="fa-solid fa-print"></i> معاينة تصريح الخروج الرسمي`;
       document.getElementById('permit-preview-area').innerHTML = html;
       document.getElementById('print-area').innerHTML = html;
       document.getElementById('permit-modal').classList.add('open');
@@ -2718,6 +2752,10 @@
         </div>
       `;
 
+      const dialog = document.getElementById('permit-modal-dialog');
+      if (dialog) dialog.classList.add('wide-report-modal');
+      const titleEl = document.getElementById('permit-modal-title');
+      if (titleEl) titleEl.innerHTML = `<i class="fa-solid fa-print"></i> معاينة وطباعة تقرير الإحصائيات المفصل`;
       document.getElementById('permit-preview-area').innerHTML = reportHTML;
       document.getElementById('print-area').innerHTML = reportHTML;
       document.getElementById('permit-modal').classList.add('open');
