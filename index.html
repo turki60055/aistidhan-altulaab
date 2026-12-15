@@ -1690,6 +1690,7 @@
     let selectedLoginRole = 'deputy';
     let isSyncingNow = false;
     let liveSyncInterval = null;
+    let lastLocalMutationAt = 0;
 
     const DEFAULT_STUDENTS = [
       { studentName: 'عبدالله محمد سعد القحطاني', academicId: '4470501', grade: 'الأول الثانوي', classSection: '1', guardianName: 'محمد سعد القحطاني', guardianPhone: '0501234567' },
@@ -1806,6 +1807,7 @@
     }
 
     async function manualForceSync(silent = false) {
+      if (silent && Date.now() - lastLocalMutationAt < 5000) return;
       const code = currentSession.schoolCode || settings.schoolCode || 'NAJRAN-101';
       const pill = document.getElementById('sync-status-pill');
       if (!silent && pill) {
@@ -1840,7 +1842,7 @@
         if (currentSession.loggedIn && !isSyncingNow && document.visibilityState === 'visible') {
           manualForceSync(true);
         }
-      }, 4000);
+      }, 3000);
     }
 
     async function fetchSchoolStateFromCloud(code, silent = false) {
@@ -1970,6 +1972,7 @@
     }
 
     async function saveAllSchoolState(changedRecord = null, extraMeta = {}) {
+      lastLocalMutationAt = Date.now();
       if (isSyncingNow && !changedRecord) return;
       isSyncingNow = true;
 
@@ -1988,24 +1991,14 @@
         }));
       } catch (e) {}
 
+      refreshAllViews();
       if (pill) {
         pill.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>جاري المزامنة...</span>`;
       }
 
       let anyOk = false;
       try {
-        // 1. Save full state snapshot to primary KVDB cloud store for instant mobile loading
-        const fullSnapshot = {
-          records: records.slice(0, 150),
-          studentsDB,
-          excelLinkInfo,
-          settings,
-          updatedAt: nowTs
-        };
-        const kvOk = await postCloudChunk(keys.kvUrl, fullSnapshot);
-        if (kvOk) anyOk = true;
-
-        // 2. Also push real-time event stream to ntfy.sh
+        // 1. Push real-time event stream to ntfy.sh immediately so other devices update fast
         if (changedRecord) {
           const lightRec = {
             ...changedRecord,
@@ -2042,6 +2035,17 @@
             }
           }
         }
+
+        // 2. Save full state snapshot to primary KVDB cloud store
+        const fullSnapshot = {
+          records: records.slice(0, 150),
+          studentsDB,
+          excelLinkInfo,
+          settings,
+          updatedAt: nowTs
+        };
+        const kvOk = await postCloudChunk(keys.kvUrl, fullSnapshot);
+        if (kvOk) anyOk = true;
 
         if (pill) {
           if (anyOk) {
@@ -2607,9 +2611,10 @@
 
       const approvedId = rec.id;
       closeApprovalSigModal();
+      refreshAllViews();
       saveAllSchoolState(rec);
       playNotificationBeep();
-      showToast(`تم اعتماد خروج الطالب (${rec.studentName}) بتوقيع ولي الأمر!`);
+      showToast(`تم اعتماد خروج الطالب (${rec.studentName}) وإضافته للطلبات المعتمدة مباشرة!`);
       openPermitModal(approvedId);
     }
 
@@ -2621,6 +2626,7 @@
       rec.exitTime = now.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
       rec.adminName = (currentSession.role === 'admin' && currentSession.userName) ? currentSession.userName : settings.adminName;
       rec.updatedAt = Date.now();
+      refreshAllViews();
       saveAllSchoolState(rec);
       showToast(`تم رفض طلب استئذان الطالب (${rec.studentName})`);
     }
@@ -3255,6 +3261,23 @@
     /* =========================================================
        INITIALIZE ON LOAD
        ========================================================= */
+    window.addEventListener('storage', (e) => {
+      const code = currentSession.schoolCode || settings.schoolCode || 'NAJRAN-101';
+      const keys = getStorageKeys(code);
+      if (e.key === keys.local && e.newValue) {
+        try {
+          applyLoadedSchoolData(JSON.parse(e.newValue), code);
+          refreshAllViews();
+        } catch (err) {}
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && currentSession.loggedIn) {
+        manualForceSync(true);
+      }
+    });
+
     window.addEventListener('DOMContentLoaded', () => {
       checkUrlQuickLink();
       const savedCode = currentSession.schoolCode || settings.schoolCode || 'NAJRAN-101';
