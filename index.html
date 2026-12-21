@@ -3,8 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>نظام إدارة استئذان الطلاب الذكي</title>
+  <title>بوابة الاستئذان المدرسي الذكي</title>
+  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS for Excel Import/Export -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Fonts & Icons -->
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <style>
@@ -20,7 +24,7 @@
       inset: 0;
       background: rgba(15, 23, 42, 0.65);
       backdrop-filter: blur(3px);
-      z-index: 50;
+      z-index: 60;
       align-items: center;
       justify-content: center;
       padding: 1rem;
@@ -35,35 +39,37 @@
       border: 2px dashed #2563eb;
       border-radius: 0.75rem;
       width: 100%;
-      height: 170px;
+      height: 180px;
+      display: block;
     }
     @media print {
       .no-print { display: none !important; }
       body { background: #ffffff !important; }
-      .print-only { display: block !important; box-shadow: none !important; border: none !important; }
+      .modal-backdrop { position: static !important; background: none !important; padding: 0 !important; }
+      .print-only { display: block !important; box-shadow: none !important; border: none !important; width: 100% !important; max-width: 100% !important; }
     }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
 
   <!-- Toast Notification -->
-  <div id="toast" class="no-print fixed bottom-5 left-1/2 -translate-x-1/2 z-[100] hidden bg-slate-900 text-white px-5 py-3 rounded-xl shadow-xl font-bold text-sm flex items-center gap-2 transition-all">
-    <i class="fa-solid fa-circle-check text-emerald-400"></i>
+  <div id="toast" class="no-print fixed bottom-5 left-1/2 -translate-x-1/2 z-[120] hidden bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl font-bold text-sm flex items-center gap-2 transition-all">
+    <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400"></i>
     <span id="toast-text">تم بنجاح</span>
   </div>
 
   <!-- ================= LOGIN SCREEN ================= -->
   <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900">
-    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 sm:p-8">
-      <div class="text-center mb-6">
-        <div class="w-16 h-16 mx-auto bg-blue-100 text-blue-800 rounded-2xl flex items-center justify-center text-3xl mb-3 shadow-inner">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 sm:p-8 border border-slate-100">
+      <div class="text-center mb-5">
+        <div id="login-logo-box" class="w-16 h-16 mx-auto bg-blue-100 text-blue-800 rounded-2xl flex items-center justify-center text-3xl mb-3 shadow-inner overflow-hidden">
           <i class="fa-solid fa-school-flag"></i>
         </div>
         <h1 class="text-xl sm:text-2xl font-black text-slate-900">بوابة الاستئذان المدرسي</h1>
         <p class="text-xs text-slate-500 font-semibold mt-1" id="login-school-subtitle">منصة إلكترونية مستقلة لتنظيم استئذان الطلاب</p>
       </div>
 
-      <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+      <form id="login-form" onsubmit="handleLogin(event)" class="space-y-3.5">
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">رمز المدرسة (للربط والمزامنة)</label>
           <input type="text" id="login-code" value="NAJRAN-101" required
@@ -91,12 +97,14 @@
             class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm font-bold text-slate-800 focus:ring-2 focus:ring-blue-600 focus:outline-none tracking-widest" />
         </div>
 
-        <label class="flex items-start gap-2 text-[11px] text-slate-700 font-semibold leading-relaxed cursor-pointer">
-          <input type="checkbox" id="login-terms-agree" checked class="mt-1 accent-blue-700" />
-          <span>أقر بأنني مخول باستخدام حساب المدرسة، وأوافق على
+        <!-- Mandatory Legal Consent Checkbox -->
+        <label class="flex items-start gap-2 text-[11px] text-slate-700 font-semibold leading-relaxed cursor-pointer bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+          <input type="checkbox" id="login-terms-agree" class="mt-0.5 accent-blue-700 w-4 h-4 shrink-0" checked />
+          <span>أقر بأنني مخول بإنشاء حساب المدرسة أو استخدامه، وأوافق على
             <button type="button" onclick="openLegalModal('terms')" class="text-blue-800 underline font-bold">شروط الاستخدام</button>
             و
-            <button type="button" onclick="openLegalModal('privacy')" class="text-blue-800 underline font-bold">سياسة الخصوصية</button>.
+            <button type="button" onclick="openLegalModal('privacy')" class="text-blue-800 underline font-bold">سياسة الخصوصية</button>،
+            وأتحمل مسؤولية مشروعية إدخال بيانات الطلاب وأولياء الأمور والحصول على الموافقات اللازمة نظامًا.
           </span>
         </label>
 
@@ -106,17 +114,17 @@
         </button>
       </form>
 
-      <div class="mt-4 p-3 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-600 leading-relaxed">
-        <div class="font-bold text-slate-800 mb-1">رموز الدخول الافتراضية للتجربة:</div>
-        • <strong>الوكيل (صلاحيات كاملة):</strong> <code class="bg-slate-200 px-1.5 py-0.5 rounded font-bold">1111</code><br />
-        • <strong>الموظف الإداري (البوابة):</strong> <code class="bg-slate-200 px-1.5 py-0.5 rounded font-bold">2222</code>
+      <div class="mt-4 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-600 leading-relaxed flex justify-between items-center">
+        <span><strong>الوكيل:</strong> <code class="bg-slate-200 px-1.5 py-0.5 rounded font-bold">1111</code></span>
+        <span><strong>الإداري:</strong> <code class="bg-slate-200 px-1.5 py-0.5 rounded font-bold">2222</code></span>
       </div>
 
-      <div class="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-xl text-[10.5px] text-amber-900 leading-relaxed">
-        <div class="font-extrabold mb-0.5"><i class="fa-solid fa-circle-exclamation"></i> تنبيه الاستقلالية:</div>
-        بوابة الاستئذان المدرسي منصة إلكترونية مستقلة، وليست تابعة لوزارة التعليم ولا معتمدة منها، ولا تمثل أي جهة حكومية. وتبقى المدرسة مسؤولة عن قراراتها وإجراءاتها الداخلية.
-        <div class="mt-1.5 pt-1.5 border-t border-amber-200/70 text-slate-600">
-          تُحفظ بعض بيانات التشغيل محليًا على جهاز المستخدم لتسريع العمل، وتُزامن سحابيًا لتمكين العمل من أجهزة مختلفة.
+      <!-- Independence Notice & Data Storage Description -->
+      <div class="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-xl text-[10.5px] text-amber-950 leading-relaxed">
+        <div class="font-extrabold mb-0.5"><i class="fa-solid fa-circle-exclamation text-amber-600"></i> تنبيه الاستقلالية:</div>
+        بوابة الاستئذان المدرسي منصة إلكترونية مستقلة، وليست تابعة لوزارة التعليم ولا معتمدة منها، ولا تمثل أي جهة حكومية. استخدام المنصة لا يعني اعتمادًا رسميًا من أي جهة، وتبقى المدرسة المستخدمة مسؤولة عن قراراتها وإجراءاتها الداخلية المتعلقة بخروج الطلاب.
+        <div class="mt-1.5 pt-1.5 border-t border-amber-200/80 text-slate-600 font-semibold">
+          تُحفظ بعض بيانات التشغيل محليًا على جهاز المستخدم لتسريع العمل، وتُزامن بيانات المدرسة سحابيًا لتمكين الوكيل والموظف الإداري من العمل على السجلات نفسها من أجهزة مختلفة. لا نبيع البيانات الشخصية ولا نستخدمها للإعلان.
         </div>
       </div>
     </div>
@@ -129,7 +137,7 @@
     <header class="no-print bg-slate-900 text-white shadow-md sticky top-0 z-30">
       <div class="max-w-6xl mx-auto px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-lg">
+          <div id="nav-logo-box" class="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-lg overflow-hidden">
             <i class="fa-solid fa-school"></i>
           </div>
           <div>
@@ -139,12 +147,13 @@
         </div>
 
         <div class="flex items-center gap-1.5 sm:gap-2">
+          <span id="live-clock" class="hidden md:inline-block bg-slate-800 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-200"></span>
           <button type="button" onclick="openSettingsModal()" id="btn-settings"
             class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-lg text-xs font-bold flex items-center gap-1.5 transition">
-            <i class="fa-solid fa-gear"></i> <span class="hidden sm:inline">الإعدادات</span>
+            <i class="fa-solid fa-gear"></i> <span class="hidden sm:inline">الإعدادات والطلاب</span>
           </button>
           <button type="button" onclick="manualSync()" id="sync-status-btn"
-            class="px-2.5 py-1.5 bg-emerald-700 hover:bg-emerald-600 rounded-lg text-[11px] font-bold flex items-center gap-1 transition">
+            class="px-2.5 py-1.5 bg-emerald-700 hover:bg-emerald-600 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition" title="انقر لتحديث المزامنة الآن">
             <i class="fa-solid fa-rotate"></i> <span id="sync-code-label">NAJRAN-101</span>
           </button>
           <button type="button" onclick="logout()"
@@ -154,49 +163,63 @@
         </div>
       </div>
 
-      <!-- View Tabs (Deputy can switch, Admin sees Gate) -->
+      <!-- View Tabs -->
       <div class="bg-slate-800 border-t border-slate-700">
-        <div class="max-w-6xl mx-auto px-3 sm:px-4 flex gap-1 overflow-x-auto py-1.5">
+        <div class="max-w-6xl mx-auto px-3 sm:px-4 flex gap-1.5 overflow-x-auto py-1.5">
           <button type="button" onclick="switchTab('deputy')" id="tab-deputy"
             class="px-4 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white whitespace-nowrap flex items-center gap-1.5">
-            <i class="fa-solid fa-file-circle-plus"></i> شاشة الوكيل (إصدار الطلب)
+            <i class="fa-solid fa-file-circle-plus"></i> شاشة الوكيل
           </button>
           <button type="button" onclick="switchTab('admin')" id="tab-admin"
             class="px-4 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-700 whitespace-nowrap flex items-center gap-1.5">
-            <i class="fa-solid fa-door-open"></i> شاشة الموظف الإداري (البوابة)
+            <i class="fa-solid fa-door-open"></i> الموظف الإداري (البوابة)
             <span id="pending-badge" class="bg-rose-500 text-white text-[10px] px-1.5 py-0.2 rounded-full">0</span>
+          </button>
+          <button type="button" onclick="switchTab('reports')" id="tab-reports"
+            class="px-4 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-700 whitespace-nowrap flex items-center gap-1.5">
+            <i class="fa-solid fa-chart-pie"></i> الإحصائيات والتقارير
           </button>
         </div>
       </div>
     </header>
 
-    <!-- Content Container -->
+    <!-- Main Content Container -->
     <main class="max-w-6xl w-full mx-auto px-3 sm:px-4 py-5 flex-1">
 
-      <!-- DEPUTY VIEW -->
+      <!-- ================= DEPUTY VIEW ================= -->
       <section id="view-deputy" class="space-y-5">
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
-          <h3 class="text-base font-black text-slate-800 mb-4 flex items-center gap-2">
-            <i class="fa-solid fa-plus-circle text-blue-700"></i> تسجيل طلب استئذان جديد
-          </h3>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h3 class="text-base font-black text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-plus-circle text-blue-700"></i> تسجيل طلب استئذان جديد
+            </h3>
+            <!-- Quick Student Search from Excel DB -->
+            <div class="relative w-full sm:w-72">
+              <input type="text" id="student-search-input" oninput="filterStudentSuggestions(this.value)"
+                placeholder="🔍 ابحث في قائمة الطلاب للتعبئة التلقائية..."
+                class="w-full px-3 py-1.5 border border-blue-200 bg-blue-50/50 rounded-xl text-xs font-bold focus:ring-2 focus:ring-blue-600 focus:outline-none" />
+              <div id="student-suggestions" class="hidden absolute top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-48 overflow-y-auto z-20"></div>
+            </div>
+          </div>
+
           <form id="request-form" onsubmit="createRequest(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">اسم الطالب</label>
+              <label class="block text-xs font-bold text-slate-600 mb-1">اسم الطالب *</label>
               <input type="text" id="req-student" required placeholder="مثال: محمد عبدالله القحطاني"
                 class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">الصف / الفصل</label>
+              <label class="block text-xs font-bold text-slate-600 mb-1">الصف / الفصل *</label>
               <input type="text" id="req-grade" required placeholder="مثال: ثاني متوسط / أ"
                 class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">اسم ولي الأمر / المستلم</label>
+              <label class="block text-xs font-bold text-slate-600 mb-1">اسم ولي الأمر / المستلم *</label>
               <input type="text" id="req-guardian" required placeholder="مثال: عبدالله القحطاني"
                 class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">رقم جوال المستلم</label>
+              <label class="block text-xs font-bold text-slate-600 mb-1">رقم جوال المستلم *</label>
               <input type="tel" id="req-phone" required placeholder="05XXXXXXXX"
                 class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none" />
             </div>
@@ -220,20 +243,20 @@
 
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
           <h3 class="text-base font-black text-slate-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-list-check text-slate-700"></i> جميع طلبات الاستئذان المسجلة اليوم
+            <i class="fa-solid fa-list-check text-slate-700"></i> جميع طلبات الاستئذان المسجلة
           </h3>
           <div id="deputy-list" class="space-y-3"></div>
         </div>
       </section>
 
-      <!-- ADMIN (GATE) VIEW -->
+      <!-- ================= ADMIN (GATE) VIEW ================= -->
       <section id="view-admin" class="hidden space-y-5">
         <div class="bg-gradient-to-l from-emerald-800 to-teal-700 text-white rounded-2xl p-4 sm:p-5 shadow flex flex-wrap items-center justify-between gap-4">
           <div>
             <h3 class="text-lg font-black flex items-center gap-2">
               <i class="fa-solid fa-door-open"></i> شاشة الموظف الإداري وبوابة الخروج
             </h3>
-            <p class="text-xs text-emerald-100 mt-1">مراجعة الطلبات الواردة، أخذ توقيع ولي الأمر المستلم، واعتماد الخروج فوراً.</p>
+            <p class="text-xs text-emerald-100 mt-1" id="admin-welcome-text">مراجعة الطلبات الواردة، أخذ توقيع ولي الأمر المستلم، واعتماد الخروج فوراً.</p>
           </div>
           <div class="flex gap-3">
             <div class="bg-white/15 backdrop-blur px-4 py-2 rounded-xl text-center">
@@ -248,20 +271,81 @@
         </div>
 
         <div>
-          <h4 class="text-sm font-black text-slate-800 mb-2.5">الطلبات الواردة بانتظار السماح بالخروج</h4>
+          <h4 class="text-sm font-black text-slate-800 mb-2.5 flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span> الطلبات الواردة بانتظار السماح بالخروج
+          </h4>
           <div id="admin-pending-list" class="space-y-3"></div>
         </div>
 
         <div>
-          <h4 class="text-sm font-black text-slate-800 mb-2.5">الطلبات المعتمدة والمرفوضة اليوم</h4>
+          <h4 class="text-sm font-black text-slate-800 mb-2.5 flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block"></span> الطلبات المعتمدة والمرفوضة اليوم
+          </h4>
           <div id="admin-done-list" class="space-y-3"></div>
         </div>
       </section>
 
+      <!-- ================= REPORTS & STATS VIEW ================= -->
+      <section id="view-reports" class="hidden space-y-5">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+            <div class="text-xs font-bold text-slate-500">إجمالي الطلبات</div>
+            <div id="rep-total" class="text-2xl font-black text-slate-900 mt-1">0</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-emerald-200">
+            <div class="text-xs font-bold text-emerald-700">تم السماح بالخروج</div>
+            <div id="rep-approved" class="text-2xl font-black text-emerald-700 mt-1">0</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-amber-200">
+            <div class="text-xs font-bold text-amber-700">بانتظار البوابة</div>
+            <div id="rep-pending" class="text-2xl font-black text-amber-700 mt-1">0</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-rose-200">
+            <div class="text-xs font-bold text-rose-700">مرفوضة</div>
+            <div id="rep-rejected" class="text-2xl font-black text-rose-700 mt-1">0</div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h3 class="text-base font-black text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-table text-blue-800"></i> سجل الاستئذان التفصيلي
+            </h3>
+            <button type="button" onclick="exportRecordsCSV()"
+              class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold shadow flex items-center gap-1.5">
+              <i class="fa-solid fa-file-excel"></i> تصدير السجل (Excel / CSV)
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-right text-xs border-collapse">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                  <th class="p-2.5 font-black">رقم الطلب</th>
+                  <th class="p-2.5 font-black">الطالب</th>
+                  <th class="p-2.5 font-black">الصف</th>
+                  <th class="p-2.5 font-black">ولي الأمر</th>
+                  <th class="p-2.5 font-black">السبب</th>
+                  <th class="p-2.5 font-black">الحالة</th>
+                  <th class="p-2.5 font-black">وقت الخروج</th>
+                </tr>
+              </thead>
+              <tbody id="reports-table-body" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
     </main>
+
+    <!-- Footer Legal Links -->
+    <footer class="no-print bg-white border-t border-slate-200 py-3 px-4 text-center text-[11px] text-slate-500 font-semibold">
+      بوابة الاستئذان المدرسي — منصة مستقلة وليست تابعة لوزارة التعليم |
+      <button type="button" onclick="openLegalModal('privacy')" class="text-blue-800 hover:underline font-bold">سياسة الخصوصية</button> •
+      <button type="button" onclick="openLegalModal('terms')" class="text-blue-800 hover:underline font-bold">شروط الاستخدام</button>
+    </footer>
   </div>
 
-  <!-- ================= GUARDIAN SIGNATURE MODAL ================= -->
+  <!-- ================= GUARDIAN SIGNATURE MODAL (ONLY GUARDIAN) ================= -->
   <div id="sig-modal" class="modal-backdrop no-print">
     <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden">
       <div class="bg-blue-900 text-white px-5 py-3.5 flex items-center justify-between">
@@ -297,7 +381,7 @@
   <div id="permit-modal" class="modal-backdrop">
     <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden print-only">
       <div class="no-print bg-slate-900 text-white px-5 py-3 flex items-center justify-between">
-        <h3 class="font-bold text-sm"><i class="fa-solid fa-print"></i> تصريح خروج طالب</h3>
+        <h3 class="font-bold text-sm"><i class="fa-solid fa-print"></i> معاينة وطباعة تصريح خروج طالب</h3>
         <button type="button" onclick="closePermitModal()" class="text-white/80 hover:text-white text-xl">&times;</button>
       </div>
       <div id="permit-preview-area" class="p-6"></div>
@@ -312,45 +396,87 @@
     </div>
   </div>
 
-  <!-- ================= SETTINGS MODAL ================= -->
+  <!-- ================= SETTINGS, EXCEL & SYNC MODAL ================= -->
   <div id="settings-modal" class="modal-backdrop no-print">
-    <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden">
+    <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden">
       <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
-        <h3 class="font-bold text-sm"><i class="fa-solid fa-gear"></i> إعدادات المدرسة والرموز</h3>
+        <h3 class="font-bold text-sm"><i class="fa-solid fa-gear"></i> إعدادات المدرسة والطلاب والمزامنة</h3>
         <button type="button" onclick="closeSettingsModal()" class="text-white/80 hover:text-white text-xl">&times;</button>
       </div>
-      <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
-        <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">اسم المدرسة</label>
-          <input type="text" id="set-school-name" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold" />
+      <div class="p-5 space-y-5 max-h-[75vh] overflow-y-auto">
+        <!-- School Info -->
+        <div class="space-y-3">
+          <h4 class="text-xs font-black text-blue-900 border-b border-slate-200 pb-1">1. بيانات المدرسة والحسابات</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">اسم المدرسة</label>
+              <input type="text" id="set-school-name" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">إدارة التعليم / المنطقة</label>
+              <input type="text" id="set-region" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">اسم الوكيل</label>
+              <input type="text" id="set-deputy-name" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">اسم الموظف الإداري</label>
+              <input type="text" id="set-admin-name" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">الرمز السري للوكيل (PIN)</label>
+              <input type="text" id="set-deputy-pin" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">الرمز السري للإداري (PIN)</label>
+              <input type="text" id="set-admin-pin" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold" />
+            </div>
+          </div>
         </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">اسم الوكيل</label>
-            <input type="text" id="set-deputy-name" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+
+        <!-- Excel Students Import -->
+        <div class="space-y-2">
+          <h4 class="text-xs font-black text-emerald-900 border-b border-slate-200 pb-1">2. استيراد قائمة الطلاب من Excel (اختياري)</h4>
+          <div class="p-3 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-950 font-semibold leading-relaxed">
+            <i class="fa-solid fa-triangle-exclamation text-amber-600"></i>
+            باستيراد هذا الملف تؤكد المدرسة أن البيانات صحيحة، وأنها مخولة بمعالجتها لغرض تنظيم الاستئذان، وأنها حصلت على الموافقات اللازمة نظامًا. <strong>لا تستورد رقم هوية أو أي بيان لا تحتاجه الخدمة.</strong>
           </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">اسم الموظف الإداري</label>
-            <input type="text" id="set-admin-name" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
-          </div>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">الرمز السري للوكيل</label>
-            <input type="text" id="set-deputy-pin" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">الرمز السري للإداري</label>
-            <input type="text" id="set-admin-pin" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold" />
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold cursor-pointer flex items-center gap-1.5">
+              <i class="fa-solid fa-file-excel"></i> اختيار ملف Excel / CSV
+              <input type="file" id="excel-file-input" accept=".xlsx,.xls,.csv" onchange="importStudentsExcel(event)" class="hidden" />
+            </label>
+            <span id="students-count-badge" class="text-xs font-bold text-slate-600">عدد الطلاب المحفوظين: 0</span>
           </div>
         </div>
-        <div class="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 font-semibold leading-relaxed">
-          <i class="fa-solid fa-triangle-exclamation"></i> <strong>تنبيه استيراد Excel:</strong> باستيراد ملف الطلاب تؤكد المدرسة أن البيانات صحيحة، وأنها مخولة بمعالجتها لغرض تنظيم الاستئذان. لا تستورد رقم هوية أو أي بيان لا تحتاجه الخدمة.
+
+        <!-- Mobile Share & Backup JSON -->
+        <div class="space-y-2">
+          <h4 class="text-xs font-black text-slate-900 border-b border-slate-200 pb-1">3. رابط الجوال ونقل النسخة الاحتياطية (JSON)</h4>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="copyQuickLink()" class="px-3.5 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-xl text-xs font-bold flex items-center gap-1.5">
+              <i class="fa-solid fa-link"></i> نسخ رابط الجوال القصير
+            </button>
+            <button type="button" onclick="shareWhatsAppLink()" class="px-3.5 py-2 bg-green-600 hover:bg-green-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5">
+              <i class="fa-brands fa-whatsapp"></i> إرسال الرابط عبر واتساب
+            </button>
+            <button type="button" onclick="exportBackupJSON()" class="px-3.5 py-2 bg-slate-700 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center gap-1.5">
+              <i class="fa-solid fa-download"></i> تصدير حالة المدرسة (JSON)
+            </button>
+            <label class="px-3.5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl text-xs font-bold cursor-pointer flex items-center gap-1.5">
+              <i class="fa-solid fa-upload"></i> استيراد حالة المدرسة
+              <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden" />
+            </label>
+          </div>
+          <div id="quick-link-box" class="hidden mt-2 p-2.5 bg-blue-50 border border-blue-200 rounded-xl">
+            <input type="text" id="quick-link-input" readonly class="w-full bg-white px-2.5 py-1.5 border border-blue-300 rounded-lg text-xs font-mono text-left" dir="ltr" />
+          </div>
         </div>
       </div>
       <div class="bg-slate-100 px-5 py-3 flex justify-end gap-2 border-t border-slate-200">
         <button type="button" onclick="closeSettingsModal()" class="px-4 py-2 bg-slate-300 hover:bg-slate-400 text-slate-800 rounded-xl font-bold text-xs">إلغاء</button>
-        <button type="button" onclick="saveSettings()" class="px-5 py-2 bg-blue-800 hover:bg-blue-900 text-white rounded-xl font-bold text-xs">
+        <button type="button" onclick="saveSettings()" class="px-5 py-2 bg-blue-800 hover:bg-blue-900 text-white rounded-xl font-bold text-xs flex items-center gap-1.5">
           <i class="fa-solid fa-floppy-disk"></i> حفظ الإعدادات
         </button>
       </div>
@@ -359,12 +485,12 @@
 
   <!-- ================= LEGAL MODAL ================= -->
   <div id="legal-modal" class="modal-backdrop no-print">
-    <div class="bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden">
+    <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden">
       <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
         <h3 id="legal-modal-title" class="font-bold text-sm">سياسة الخصوصية</h3>
         <button type="button" onclick="closeLegalModal()" class="text-white/80 hover:text-white text-xl">&times;</button>
       </div>
-      <div id="legal-modal-body" class="p-5 text-xs sm:text-sm text-slate-700 leading-relaxed max-h-[65vh] overflow-y-auto space-y-2"></div>
+      <div id="legal-modal-body" class="p-5 text-xs sm:text-sm text-slate-700 leading-relaxed max-h-[68vh] overflow-y-auto space-y-3"></div>
       <div class="bg-slate-100 px-5 py-3 flex justify-end border-t border-slate-200">
         <button type="button" onclick="closeLegalModal()" class="px-5 py-2 bg-blue-800 text-white rounded-xl font-bold text-xs">فهمت وإغلاق</button>
       </div>
@@ -372,15 +498,20 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'schperm_clean_state_v1';
+    const STORAGE_KEY = 'schperm_master_v10';
 
     let state = {
       schoolCode: 'NAJRAN-101',
       schoolName: 'مدرسة المغيرة بن شعبة المتوسطة والثانوية',
+      region: 'الإدارة العامة للتعليم بمنطقة نجران',
       deputyName: 'وكيل شؤون الطلاب',
       adminName: 'تركي محمد بالحارث',
       deputyPin: '1111',
       adminPin: '2222',
+      students: [
+        { name: 'سعود محمد العتيبي', grade: 'ثاني ثانوي / ب', guardian: 'محمد العتيبي', phone: '0551234567' },
+        { name: 'عبدالله صالح آل حيدر', grade: 'ثالث متوسط / أ', guardian: 'صالح آل حيدر', phone: '0509876543' }
+      ],
       records: [
         {
           id: 'REQ-1001',
@@ -417,14 +548,22 @@
       } catch (e) {}
     }
 
-    function showToast(msg) {
+    function showToast(msg, isError = false) {
       const el = document.getElementById('toast');
+      const icon = document.getElementById('toast-icon');
       document.getElementById('toast-text').textContent = msg;
+      icon.className = isError ? 'fa-solid fa-circle-exclamation text-rose-400' : 'fa-solid fa-circle-check text-emerald-400';
       el.classList.remove('hidden');
       clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
     }
 
+    function updateClock() {
+      const el = document.getElementById('live-clock');
+      if (el) el.textContent = new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    // ===== Login & Roles =====
     function selectLoginRole(role) {
       document.getElementById('login-role').value = role;
       const dBtn = document.getElementById('role-btn-deputy');
@@ -441,7 +580,7 @@
     function handleLogin(e) {
       e.preventDefault();
       if (!document.getElementById('login-terms-agree').checked) {
-        showToast('يرجى الموافقة على شروط الاستخدام وسياسة الخصوصية أولاً');
+        showToast('يرجى الموافقة على شروط الاستخدام وسياسة الخصوصية أولاً', true);
         return;
       }
       const code = document.getElementById('login-code').value.trim().toUpperCase() || 'NAJRAN-101';
@@ -449,11 +588,11 @@
       const pin = document.getElementById('login-pin').value.trim();
 
       if (role === 'deputy' && pin !== state.deputyPin) {
-        showToast('الرمز السري للوكيل غير صحيح (الافتراضي: 1111)');
+        showToast('الرمز السري للوكيل غير صحيح (الافتراضي: 1111)', true);
         return;
       }
       if (role === 'admin' && pin !== state.adminPin) {
-        showToast('الرمز السري للموظف الإداري غير صحيح (الافتراضي: 2222)');
+        showToast('الرمز السري للموظف الإداري غير صحيح (الافتراضي: 2222)', true);
         return;
       }
 
@@ -468,6 +607,7 @@
       document.getElementById('nav-school-name').textContent = state.schoolName;
       document.getElementById('sync-code-label').textContent = state.schoolCode;
       document.getElementById('nav-role-badge').textContent = role === 'deputy' ? 'وكيل شؤون الطلاب' : 'الموظف الإداري (البوابة)';
+      document.getElementById('admin-welcome-text').textContent = `الموظف الإداري المناوب: ${state.adminName} — مراجعة الطلبات واعتماد الخروج.`;
 
       document.getElementById('btn-settings').classList.toggle('hidden', role !== 'deputy');
       document.getElementById('tab-deputy').classList.toggle('hidden', role !== 'deputy');
@@ -486,19 +626,50 @@
     function switchTab(tab) {
       document.getElementById('view-deputy').classList.toggle('hidden', tab !== 'deputy');
       document.getElementById('view-admin').classList.toggle('hidden', tab !== 'admin');
+      document.getElementById('view-reports').classList.toggle('hidden', tab !== 'reports');
 
-      const dTab = document.getElementById('tab-deputy');
-      const aTab = document.getElementById('tab-admin');
-      if (tab === 'deputy') {
-        dTab.className = 'px-4 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white whitespace-nowrap flex items-center gap-1.5';
-        aTab.className = 'px-4 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-700 whitespace-nowrap flex items-center gap-1.5';
-      } else {
-        aTab.className = 'px-4 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white whitespace-nowrap flex items-center gap-1.5';
-        dTab.className = 'px-4 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-700 whitespace-nowrap flex items-center gap-1.5';
-      }
+      const map = { deputy: 'tab-deputy', admin: 'tab-admin', reports: 'tab-reports' };
+      Object.keys(map).forEach(k => {
+        const btn = document.getElementById(map[k]);
+        if (k === tab) {
+          btn.className = `px-4 py-1.5 rounded-lg text-xs font-bold ${k === 'admin' ? 'bg-emerald-600' : 'bg-blue-600'} text-white whitespace-nowrap flex items-center gap-1.5`;
+        } else {
+          btn.className = 'px-4 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-700 whitespace-nowrap flex items-center gap-1.5';
+        }
+      });
       renderAll();
     }
 
+    // ===== Student Search & Auto-fill =====
+    function filterStudentSuggestions(q) {
+      const box = document.getElementById('student-suggestions');
+      const query = q.trim();
+      if (!query) { box.classList.add('hidden'); return; }
+      const matches = (state.students || []).filter(s => s.name.includes(query) || (s.grade && s.grade.includes(query)));
+      if (matches.length === 0) {
+        box.innerHTML = '<div class="p-3 text-xs text-slate-400 text-center">لا توجد نتائج مطابقة</div>';
+      } else {
+        box.innerHTML = matches.slice(0, 8).map((s, idx) => `
+          <button type="button" onclick="selectStudentSuggestion('${s.name.replace(/'/g, "\\'")}','${(s.grade||'').replace(/'/g, "\\'")}','${(s.guardian||'').replace(/'/g, "\\'")}','${(s.phone||'').replace(/'/g, "\\'")}')"
+            class="w-full text-right px-3 py-2 hover:bg-blue-50 border-b border-slate-100 last:border-0 text-xs">
+            <div class="font-bold text-slate-900">${s.name}</div>
+            <div class="text-slate-500">${s.grade || ''} ${s.guardian ? '• ' + s.guardian : ''}</div>
+          </button>
+        `).join('');
+      }
+      box.classList.remove('hidden');
+    }
+
+    function selectStudentSuggestion(name, grade, guardian, phone) {
+      document.getElementById('req-student').value = name;
+      document.getElementById('req-grade').value = grade;
+      document.getElementById('req-guardian').value = guardian;
+      document.getElementById('req-phone').value = phone;
+      document.getElementById('student-suggestions').classList.add('hidden');
+      document.getElementById('student-search-input').value = '';
+    }
+
+    // ===== Requests CRUD =====
     function createRequest(e) {
       e.preventDefault();
       const now = new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
@@ -523,38 +694,60 @@
       showToast('تم إرسال الطلب إلى شاشة الموظف الإداري بنجاح');
     }
 
+    function rejectRequest(id) {
+      const r = state.records.find(x => x.id === id);
+      if (!r) return;
+      r.status = 'rejected';
+      r.approvedAt = new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
+      saveState();
+      renderAll();
+      showToast('تم رفض الطلب ونقله للسجل المعالج');
+    }
+
     function renderAll() {
       const pending = state.records.filter(r => r.status === 'pending');
+      const approved = state.records.filter(r => r.status === 'approved');
+      const rejected = state.records.filter(r => r.status === 'rejected');
       const done = state.records.filter(r => r.status !== 'pending');
 
       document.getElementById('pending-badge').textContent = pending.length;
       document.getElementById('stat-pending').textContent = pending.length;
-      document.getElementById('stat-approved').textContent = done.filter(r => r.status === 'approved').length;
+      document.getElementById('stat-approved').textContent = approved.length;
 
-      // Deputy list
+      // Reports Stats
+      document.getElementById('rep-total').textContent = state.records.length;
+      document.getElementById('rep-approved').textContent = approved.length;
+      document.getElementById('rep-pending').textContent = pending.length;
+      document.getElementById('rep-rejected').textContent = rejected.length;
+
+      // Deputy List
       const deputyEl = document.getElementById('deputy-list');
       if (state.records.length === 0) {
         deputyEl.innerHTML = '<div class="text-center py-6 text-slate-400 text-sm">لا توجد طلبات مسجلة حتى الآن.</div>';
       } else {
-        deputyEl.innerHTML = state.records.map(r => `
-          <div class="border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="font-black text-sm text-slate-900">${r.student}</span>
-                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${r.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
-                  ${r.status === 'approved' ? 'تم الخروج ✓' : 'بانتظار البوابة'}
-                </span>
+        deputyEl.innerHTML = state.records.map(r => {
+          const badge = r.status === 'approved'
+            ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">تم الخروج ✓</span>'
+            : r.status === 'rejected'
+              ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">مرفوض</span>'
+              : '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">بانتظار البوابة</span>';
+          return `
+            <div class="border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-black text-sm text-slate-900">${r.student}</span>
+                  ${badge}
+                </div>
+                <div class="text-xs text-slate-600 mt-1">${r.grade} • المستلم: ${r.guardian} (${r.phone}) • السبب: ${r.reason}</div>
               </div>
-              <div class="text-xs text-slate-600 mt-1">${r.grade} • المستلم: ${r.guardian} (${r.phone}) • السبب: ${r.reason}</div>
-            </div>
-            <div class="flex gap-2">
-              ${r.status === 'approved' ? `<button onclick="openPermitModal('${r.id}')" class="px-3 py-1.5 bg-blue-800 text-white rounded-lg text-xs font-bold"><i class="fa-solid fa-print"></i> التصريح</button>` : ''}
-            </div>
-          </div>
-        `).join('');
+              <div class="flex gap-2">
+                ${r.status === 'approved' ? `<button onclick="openPermitModal('${r.id}')" class="px-3 py-1.5 bg-blue-800 text-white rounded-lg text-xs font-bold"><i class="fa-solid fa-print"></i> التصريح</button>` : ''}
+              </div>
+            </div>`;
+        }).join('');
       }
 
-      // Admin pending
+      // Admin Pending
       const pendingEl = document.getElementById('admin-pending-list');
       if (pending.length === 0) {
         pendingEl.innerHTML = '<div class="bg-white border border-slate-200 rounded-xl p-6 text-center text-slate-400 text-sm font-semibold">لا توجد طلبات معلقة بانتظار البوابة حالياً.</div>';
@@ -565,41 +758,59 @@
               <div class="font-black text-sm text-slate-900">${r.student} <span class="text-xs font-semibold text-slate-500">(${r.grade})</span></div>
               <div class="text-xs text-slate-600 mt-1">ولي الأمر المستلم: <strong>${r.guardian}</strong> | جوال: ${r.phone} | السبب: ${r.reason} | الوقت: ${r.createdAt}</div>
             </div>
-            <button onclick="openSigModal('${r.id}')" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold shadow flex items-center gap-1.5">
-              <i class="fa-solid fa-signature"></i> توقيع ولي الأمر والسماح بالخروج
-            </button>
-          </div>
-        `).join('');
+            <div class="flex gap-2">
+              <button onclick="openSigModal('${r.id}')" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold shadow flex items-center gap-1.5">
+                <i class="fa-solid fa-signature"></i> توقيع ولي الأمر والسماح بالخروج
+              </button>
+              <button onclick="rejectRequest('${r.id}')" class="px-3 py-2 bg-rose-100 hover:bg-rose-200 text-rose-800 rounded-xl text-xs font-bold">
+                رفض
+              </button>
+            </div>
+          </div>`).join('');
       }
 
-      // Admin done
+      // Admin Done
       const doneEl = document.getElementById('admin-done-list');
       if (done.length === 0) {
         doneEl.innerHTML = '<div class="bg-white border border-slate-200 rounded-xl p-6 text-center text-slate-400 text-sm font-semibold">لا توجد طلبات معالجة بعد.</div>';
       } else {
         doneEl.innerHTML = done.map(r => `
-          <div class="bg-white border-r-4 border-emerald-600 rounded-xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div class="bg-white border-r-4 ${r.status === 'approved' ? 'border-emerald-600' : 'border-rose-500'} rounded-xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div>
               <div class="flex items-center gap-2">
                 <span class="font-black text-sm text-slate-900">${r.student}</span>
-                <span class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">معتمد ✓ (${r.approvedAt})</span>
+                <span class="text-[11px] font-bold ${r.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'} px-2 py-0.5 rounded-full">
+                  ${r.status === 'approved' ? 'معتمد ✓' : 'مرفوض'} (${r.approvedAt})
+                </span>
               </div>
               <div class="text-xs text-slate-600 mt-1">${r.grade} • المستلم: ${r.guardian} • السبب: ${r.reason}</div>
             </div>
-            <button onclick="openPermitModal('${r.id}')" class="px-3.5 py-1.5 bg-blue-800 hover:bg-blue-900 text-white rounded-lg text-xs font-bold flex items-center gap-1.5">
-              <i class="fa-solid fa-print"></i> عرض وطباعة التصريح
-            </button>
-          </div>
-        `).join('');
+            ${r.status === 'approved' ? `<button onclick="openPermitModal('${r.id}')" class="px-3.5 py-1.5 bg-blue-800 hover:bg-blue-900 text-white rounded-lg text-xs font-bold flex items-center gap-1.5"><i class="fa-solid fa-print"></i> عرض وطباعة التصريح</button>` : ''}
+          </div>`).join('');
       }
+
+      // Reports Table
+      const tbody = document.getElementById('reports-table-body');
+      tbody.innerHTML = state.records.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2.5 font-mono font-bold text-slate-600">${r.id}</td>
+          <td class="p-2.5 font-bold text-slate-900">${r.student}</td>
+          <td class="p-2.5">${r.grade}</td>
+          <td class="p-2.5">${r.guardian}</td>
+          <td class="p-2.5">${r.reason}</td>
+          <td class="p-2.5 font-bold ${r.status === 'approved' ? 'text-emerald-700' : r.status === 'rejected' ? 'text-rose-700' : 'text-amber-700'}">
+            ${r.status === 'approved' ? 'معتمد' : r.status === 'rejected' ? 'مرفوض' : 'انتظار'}
+          </td>
+          <td class="p-2.5">${r.approvedAt || '—'}</td>
+        </tr>`).join('');
     }
 
-    // ===== Signature Canvas =====
+    // ===== Guardian Signature Canvas =====
     function initCanvas() {
       const canvas = document.getElementById('guardian-canvas');
       const rect = canvas.getBoundingClientRect();
       canvas.width = rect.width || 360;
-      canvas.height = 170;
+      canvas.height = 180;
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -638,10 +849,10 @@
       activeSigRecordId = id;
       document.getElementById('sig-student-info').innerHTML = `
         الطالب: <strong>${r.student}</strong> (${r.grade})<br/>
-        المستلم: <strong>${r.guardian}</strong> | جوال: ${r.phone}
+        ولي الأمر المستلم: <strong>${r.guardian}</strong> | جوال: ${r.phone}
       `;
       document.getElementById('sig-modal').classList.add('open');
-      setTimeout(initCanvas, 50);
+      setTimeout(initCanvas, 60);
     }
 
     function closeSigModal() {
@@ -656,7 +867,7 @@
     function approveWithSignature() {
       if (!activeSigRecordId) return;
       if (!hasDrawn) {
-        showToast('يرجى رسم توقيع ولي الأمر أولاً');
+        showToast('يرجى رسم توقيع ولي الأمر أولاً', true);
         return;
       }
       const r = state.records.find(x => x.id === activeSigRecordId);
@@ -672,7 +883,7 @@
       openPermitModal(r.id);
     }
 
-    // ===== Permit Preview =====
+    // ===== Permit Preview & Print =====
     function openPermitModal(id) {
       const r = state.records.find(x => x.id === id);
       if (!r) return;
@@ -684,7 +895,8 @@
         <div class="border-2 border-slate-800 rounded-xl p-5 text-slate-900">
           <div class="text-center border-b-2 border-slate-300 pb-3 mb-4">
             <h2 class="text-lg font-black">${state.schoolName}</h2>
-            <p class="text-xs font-bold text-slate-600 mt-0.5">تصريح خروج طالب (رقم: ${r.id})</p>
+            <p class="text-[11px] text-slate-500 font-bold">${state.region}</p>
+            <p class="text-xs font-black text-blue-900 mt-1">تصريح خروج طالب (رقم: ${r.id})</p>
           </div>
           <div class="grid grid-cols-2 gap-3 text-xs sm:text-sm mb-5">
             <div><span class="text-slate-500 font-bold">اسم الطالب:</span><br/><strong>${r.student}</strong></div>
@@ -711,7 +923,7 @@
               <div>${r.guardian}</div>
             </div>
           </div>
-          <div class="mt-4 pt-3 border-t border-dashed border-slate-400 text-center text-[10px] text-slate-600 font-bold">
+          <div class="mt-4 pt-3 border-t border-dashed border-slate-400 text-center text-[10px] text-slate-600 font-bold leading-relaxed">
             أُصدر هذا التصريح عبر بوابة الاستئذان المدرسي، وهي منصة مستقلة وليست تابعة لوزارة التعليم. قرار خروج الطالب واعتماده مسؤولية المدرسة، ولا يسلم الطالب إلا لولي أمره أو من يفوضه.
           </div>
         </div>
@@ -723,14 +935,16 @@
       document.getElementById('permit-modal').classList.remove('open');
     }
 
-    // ===== Settings =====
+    // ===== Settings, Excel & Sync =====
     function openSettingsModal() {
       document.getElementById('settings-modal').classList.add('open');
       document.getElementById('set-school-name').value = state.schoolName;
+      document.getElementById('set-region').value = state.region;
       document.getElementById('set-deputy-name').value = state.deputyName;
       document.getElementById('set-admin-name').value = state.adminName;
       document.getElementById('set-deputy-pin').value = state.deputyPin;
       document.getElementById('set-admin-pin').value = state.adminPin;
+      document.getElementById('students-count-badge').textContent = `عدد الطلاب المحفوظين: ${(state.students || []).length}`;
     }
 
     function closeSettingsModal() {
@@ -739,6 +953,7 @@
 
     function saveSettings() {
       state.schoolName = document.getElementById('set-school-name').value.trim() || state.schoolName;
+      state.region = document.getElementById('set-region').value.trim() || state.region;
       state.deputyName = document.getElementById('set-deputy-name').value.trim() || state.deputyName;
       state.adminName = document.getElementById('set-admin-name').value.trim() || state.adminName;
       state.deputyPin = document.getElementById('set-deputy-pin').value.trim() || state.deputyPin;
@@ -749,10 +964,119 @@
       showToast('تم حفظ إعدادات المدرسة بنجاح');
     }
 
+    function importStudentsExcel(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const data = new Uint8Array(evt.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const sheet = workbook.Sheets[workbook.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+          const imported = [];
+          for (let i = 1; i < rows.length; i++) {
+            const row = rows[i];
+            if (row && row[0]) {
+              imported.push({
+                name: String(row[0]).trim(),
+                grade: row[1] ? String(row[1]).trim() : '',
+                guardian: row[2] ? String(row[2]).trim() : '',
+                phone: row[3] ? String(row[3]).trim() : ''
+              });
+            }
+          }
+          if (imported.length > 0) {
+            state.students = imported;
+            saveState();
+            document.getElementById('students-count-badge').textContent = `عدد الطلاب المحفوظين: ${imported.length}`;
+            showToast(`تم استيراد ${imported.length} طالباً بنجاح`);
+          } else {
+            showToast('لم يتم العثور على صفوف صالحة في الملف', true);
+          }
+        } catch (err) {
+          showToast('تعذر قراءة ملف Excel، تأكد من صيغته', true);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function exportRecordsCSV() {
+      const header = ['رقم الطلب', 'اسم الطالب', 'الصف', 'ولي الأمر', 'الجوال', 'السبب', 'الحالة', 'وقت التسجيل', 'وقت الخروج'];
+      const rows = state.records.map(r => [
+        r.id, r.student, r.grade, r.guardian, r.phone, r.reason,
+        r.status === 'approved' ? 'معتمد' : r.status === 'rejected' ? 'مرفوض' : 'انتظار',
+        r.createdAt, r.approvedAt
+      ]);
+      const csv = '\uFEFF' + [header, ...rows].map(e => e.join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `سجل_الاستئذان_${state.schoolCode}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('تم تصدير السجل بنجاح');
+    }
+
+    function getShortLink() {
+      return `${window.location.origin}${window.location.pathname}?school=${encodeURIComponent(state.schoolCode)}`;
+    }
+
+    function copyQuickLink() {
+      const link = getShortLink();
+      const box = document.getElementById('quick-link-box');
+      const input = document.getElementById('quick-link-input');
+      input.value = link;
+      box.classList.remove('hidden');
+      input.select();
+      document.execCommand('copy');
+      showToast('تم نسخ رابط الجوال القصير بنجاح');
+    }
+
+    function shareWhatsAppLink() {
+      const link = getShortLink();
+      const msg = `رابط بوابة الاستئذان المدرسي (${state.schoolName}) - رمز المدرسة: ${state.schoolCode}\n${link}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    function exportBackupJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `نسخة_المدرسة_${state.schoolCode}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('تم تصدير ملف النسخة الاحتياطية (JSON)');
+    }
+
+    function importBackupJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const parsed = JSON.parse(evt.target.result);
+          if (parsed && Array.isArray(parsed.records)) {
+            state = Object.assign(state, parsed);
+            saveState();
+            renderAll();
+            document.getElementById('nav-school-name').textContent = state.schoolName;
+            document.getElementById('sync-code-label').textContent = state.schoolCode;
+            showToast('تم استيراد بيانات المدرسة بنجاح');
+          }
+        } catch (err) {
+          showToast('ملف النسخة الاحتياطية غير صالح', true);
+        }
+      };
+      reader.readAsText(file);
+    }
+
     function manualSync() {
       saveState();
       renderAll();
-      showToast('تم تحديث البيانات محلياً بنجاح');
+      showToast('تم حفظ وتحديث البيانات بنجاح');
     }
 
     // ===== Legal Modals =====
@@ -762,18 +1086,23 @@
       if (type === 'privacy') {
         titleEl.innerHTML = '<i class="fa-solid fa-user-shield"></i> سياسة خصوصية بوابة الاستئذان المدرسي';
         bodyEl.innerHTML = `
-          <p><strong>1. من نحن ودورنا:</strong> بوابة الاستئذان المدرسي منصة مستقلة تساعد المدارس على تنظيم طلبات استئذان الطلاب واعتمادها وتوقيع ولي الأمر إلكترونيًا وطباعة التصاريح.</p>
-          <p><strong>2. البيانات التي نعالجها:</strong> بيانات حساب المدرسة، بيانات الموظفين، بيانات الطلاب المستوردة من Excel، وبيانات طلبات الاستئذان وتوقيع ولي الأمر. <strong>لا نطلب رقم هوية ولي الأمر.</strong></p>
-          <p><strong>3. أغراض المعالجة:</strong> تقديم خدمة الاستئذان للمدرسة، ومزامنة السجلات بين موظفيها المخولين، وإصدار التصاريح والتقارير. لا نبيع البيانات الشخصية ولا نستخدمها للإعلان.</p>
-          <p><strong>4. الحفظ والمزامنة:</strong> تُحفظ بعض بيانات التشغيل محليًا على جهاز المستخدم لتسريع العمل، وتُزامن سحابيًا لتمكين العمل من أجهزة مختلفة.</p>
+          <p><strong>1. من نحن ودورنا:</strong> بوابة الاستئذان المدرسي منصة مستقلة تساعد المدارس على تنظيم طلبات استئذان الطلاب واعتمادها وتوقيع ولي الأمر إلكترونيًا وطباعة التصاريح. المدرسة المستخدمة هي المسؤولة عن بيانات طلابها وأولياء أمورهم وموظفيها.</p>
+          <p><strong>2. البيانات التي نعالجها:</strong> بيانات حساب المدرسة، بيانات حسابات الموظفين، بيانات الطلاب التي تدخلها المدرسة أو تستوردها من Excel، وبيانات طلبات الاستئذان وتوقيع ولي الأمر الإلكتروني. <strong>لا نطلب رقم هوية ولي الأمر.</strong></p>
+          <p><strong>3. أغراض المعالجة:</strong> تقديم خدمة الاستئذان للمدرسة، ومزامنة السجلات بين موظفيها المخولين، وإصدار التصاريح والتقارير، والدعم الفني. لا نستخدم بيانات الطلاب أو أولياء الأمور للإعلان، ولا نبيعها، ولا ندرب بها نماذج ذكاء اصطناعي.</p>
+          <p><strong>4. بيانات الأطفال:</strong> تعالج بيانات الطلاب بتوجيه المدرسة ولغرض تنظيم الاستئذان فقط، وتتحمل المدرسة مسؤولية الحصول على موافقة الولي الشرعي حيث يلزم نظامًا.</p>
+          <p><strong>5. الحفظ والمزامنة:</strong> تُحفظ بعض بيانات التشغيل محليًا على جهاز المستخدم لتسريع العمل، وتُزامن بيانات المدرسة سحابيًا لتمكين الوكيل والموظف الإداري من العمل على السجلات نفسها من أجهزة مختلفة.</p>
+          <p><strong>6. الحماية:</strong> تتحمل المدرسة مسؤولية حماية حسابات موظفيها وكود ربط المدرسة وعدم مشاركتها مع غير المخولين، وتسجيل الخروج من الأجهزة المشتركة.</p>
+          <p><strong>7. مدة الاحتفاظ والحذف:</strong> تحتفظ المدرسة بسجلات الاستئذان للمدة التي تحددها سياساتها والأنظمة المطبقة عليها، وتستطيع تصدير بياناتها ثم طلب حذفها.</p>
         `;
       } else {
         titleEl.innerHTML = '<i class="fa-solid fa-file-contract"></i> شروط استخدام بوابة الاستئذان المدرسي';
         bodyEl.innerHTML = `
-          <p><strong>1. طبيعة الخدمة:</strong> منصة إلكترونية مستقلة لتنظيم طلبات استئذان الطلاب واعتمادها وتوقيع ولي الأمر إلكترونيًا. المنصة ليست تابعة لوزارة التعليم ولا معتمدة منها.</p>
-          <p><strong>2. الحساب والمسؤولية:</strong> تتحمل المدرسة مسؤولية حسابات موظفيها وكلمات مرورهم ورمز ربط المدرسة.</p>
-          <p><strong>3. قرار الخروج والتوقيع:</strong> قرار السماح بخروج الطالب مسؤولية المدرسة وموظفيها المخولين وحدهم، والتوقيع الإلكتروني داخل المنصة وسيلة توثيق داخلية.</p>
-          <p><strong>4. الأنظمة المطبقة:</strong> تخضع هذه الشروط لأنظمة المملكة العربية السعودية.</p>
+          <p><strong>1. طبيعة الخدمة:</strong> بوابة الاستئذان المدرسي منصة إلكترونية مستقلة لتنظيم طلبات استئذان الطلاب واعتمادها وتوقيع ولي الأمر إلكترونيًا وطباعة التصاريح. المنصة ليست تابعة لوزارة التعليم ولا معتمدة منها، ولا تغني عن إجراءات المدرسة الرسمية.</p>
+          <p><strong>2. الحساب والمسؤولية:</strong> تنشئ المدرسة حسابها ببيانات صحيحة، وتتحمل مسؤولية حسابات موظفيها وكلمات مرورهم وكود ربط المدرسة وكل نشاط يتم عبر حسابها.</p>
+          <p><strong>3. بيانات الطلاب:</strong> المدرسة مسؤولة عن مشروعية إدخال بيانات طلابها وأولياء أمورهم واستيرادها من ملفاتها، وعن دقتها، وعن الحصول على الموافقات اللازمة نظامًا.</p>
+          <p><strong>4. قرار الخروج والتوقيع:</strong> قرار السماح بخروج الطالب واعتماده مسؤولية المدرسة وموظفيها المخولين وحدهم. التوقيع الإلكتروني المرسوم داخل المنصة وسيلة توثيق داخلية، وتتحمل المدرسة مسؤولية التحقق من هوية المستلم وصلة قرابته.</p>
+          <p><strong>5. الاستخدام المقبول:</strong> يمنع محاولة اختراق المنصة أو مشاركة الحسابات مع غير المخولين أو استخدام شعار أي جهة حكومية أو الإيحاء باعتماد رسمي غير موجود.</p>
+          <p><strong>6. المسؤولية والأنظمة المطبقة:</strong> لا يتحمل المشغّل مسؤولية قرارات خروج الطلاب أو أخطاء البيانات التي تدخلها المدرسة. تخضع هذه الشروط لأنظمة المملكة العربية السعودية.</p>
         `;
       }
       document.getElementById('legal-modal').classList.add('open');
@@ -783,8 +1112,15 @@
       document.getElementById('legal-modal').classList.remove('open');
     }
 
+    // ===== Init =====
     window.addEventListener('DOMContentLoaded', () => {
       loadState();
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('school')) {
+        document.getElementById('login-code').value = params.get('school').toUpperCase();
+      }
+      updateClock();
+      setInterval(updateClock, 1000);
       renderAll();
     });
   </script>
