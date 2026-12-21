@@ -4,2595 +4,610 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>نظام إدارة استئذان الطلاب الذكي</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <style>
-    :root {
-      --primary: #1e3a8a;
-      --primary-light: #2563eb;
-      --secondary: #0f766e;
-      --success: #15803d;
-      --warning: #b45309;
-      --danger: #b91c1c;
-      --bg: #f1f5f9;
-      --surface: #ffffff;
-      --text: #0f172a;
-      --muted: #475569;
-      --border: #cbd5e1;
-      --radius: 12px;
-      --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: 'Tajawal', sans-serif;
-    }
-
     body {
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-      font-weight: 700;
-      font-size: 14px;
-      overflow-x: hidden;
-    }
-
-    /* =========================================================
-       LOGIN GATEWAY OVERLAY
-       ========================================================= */
-    .login-overlay {
-      position: fixed;
-      inset: 0;
-      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #0f766e 100%);
-      z-index: 9999;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0.65rem;
-      overflow-y: auto;
-    }
-
-    .login-overlay.hidden {
-      display: none !important;
-    }
-
-    .login-card {
-      background: #ffffff;
-      width: 100%;
-      max-width: 390px;
-      border-radius: 14px;
-      padding: 1rem 1.2rem;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
-      border-top: 4px solid #0f766e;
-      animation: fadeIn 0.25s ease;
-      margin: auto;
-    }
-
-    .login-header {
-      text-align: center;
-      margin-bottom: 0.65rem;
-    }
-
-    .login-header img {
-      height: 40px;
-      margin-bottom: 0.25rem;
-    }
-
-    .login-header h2 {
-      font-size: 1.02rem;
-      font-weight: 900;
-      color: #0f172a;
-      line-height: 1.3;
-    }
-
-    .login-header p {
-      font-size: 0.74rem;
-      color: #475569;
-      font-weight: 600;
-    }
-
-    .role-select-cards {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.5rem;
-      margin-bottom: 0.65rem;
-    }
-
-    .role-choice {
-      border: 1.5px solid #cbd5e1;
-      border-radius: 9px;
-      padding: 0.48rem 0.4rem;
-      text-align: center;
-      cursor: pointer;
-      transition: all 0.2s;
-      background: #f8fafc;
-    }
-
-    .role-choice i {
-      font-size: 1.08rem;
-      display: block;
-      margin-bottom: 0.15rem;
-      color: #475569;
-    }
-
-    .role-choice span {
-      display: block;
-      font-size: 0.82rem;
-      font-weight: 800;
-    }
-
-    .role-choice small {
-      display: block;
-      font-size: 0.68rem;
-      color: #64748b;
-      font-weight: 600;
-      line-height: 1.2;
-    }
-
-    .role-choice.active {
-      border-color: #1e3a8a;
-      background: #eff6ff;
-      color: #1e3a8a;
-      box-shadow: 0 3px 10px rgba(30, 58, 138, 0.12);
-    }
-
-    .role-choice.active i {
-      color: #1e3a8a;
-    }
-
-    .login-card .form-group {
-      gap: 0.18rem;
-      margin-bottom: 0.48rem;
-    }
-
-    .login-card .form-group label {
-      font-size: 0.76rem;
-    }
-
-    .login-card input {
-      padding: 0.42rem 0.65rem;
-      font-size: 0.82rem;
-    }
-
-    .login-card .btn-block {
-      padding: 0.52rem;
-      font-size: 0.86rem;
-      margin-top: 0.3rem;
-    }
-
-    .login-hint-box {
-      background: #f0fdf4;
-      border: 1px solid #bbf7d0;
-      border-radius: 8px;
-      padding: 0.45rem 0.6rem;
-      font-size: 0.7rem;
-      color: #166534;
-      margin-top: 0.55rem;
-      font-weight: 600;
-      line-height: 1.4;
-    }
-
-    .forgot-pin-link {
-      display: inline-block;
-      margin-top: 0.35rem;
-      font-size: 0.73rem;
-      color: #1e3a8a;
-      font-weight: 800;
-      cursor: pointer;
-      text-decoration: underline;
-      background: none;
-      border: none;
-    }
-
-    .recovery-box {
-      display: none;
-      margin-top: 0.5rem;
-      padding: 0.55rem;
-      background: #eff6ff;
-      border: 1.5px solid #93c5fd;
-      border-radius: 8px;
-      font-size: 0.74rem;
-    }
-
-    .recovery-box.open {
-      display: block;
-    }
-
-    /* Navbar - Compact & Responsive */
-    .navbar {
-      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
-      color: #fff;
-      padding: 0.6rem 1.25rem;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 0.65rem;
-      box-shadow: 0 3px 12px rgba(0,0,0,0.14);
-      position: sticky;
-      top: 0;
-      z-index: 100;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
-    }
-
-    .brand-icon {
-      width: 38px;
-      height: 38px;
-      background: #ffffff;
-      border-radius: 9px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 3px;
-      overflow: hidden;
-      flex-shrink: 0;
-    }
-
-    .brand-icon img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
-
-    .brand h1 { font-size: 1.02rem; font-weight: 900; line-height: 1.25; }
-    .brand span { font-size: 0.72rem; color: #cbd5e1; font-weight: 500; display: block; }
-
-    .role-switcher {
-      display: flex;
-      background: rgba(255,255,255,0.12);
-      padding: 0.28rem;
-      border-radius: 10px;
-      gap: 0.3rem;
-      flex-wrap: wrap;
-    }
-
-    .role-btn {
-      background: transparent;
-      border: none;
-      color: #e2e8f0;
-      padding: 0.42rem 0.85rem;
-      border-radius: 7px;
-      cursor: pointer;
-      font-size: 0.82rem;
-      font-weight: 800;
-      display: flex;
-      align-items: center;
-      gap: 0.38rem;
-      transition: all 0.2s;
-    }
-
-    .role-btn:hover { background: rgba(255,255,255,0.14); }
-    .role-btn.active { background: #ffffff; color: var(--primary); box-shadow: 0 2px 6px rgba(0,0,0,0.14); }
-    .role-btn.hidden-role { display: none !important; }
-
-    .badge-count {
-      background: #dc2626;
-      color: #fff;
-      font-size: 0.7rem;
-      padding: 0.05rem 0.42rem;
-      border-radius: 999px;
-      font-weight: 800;
-    }
-
-    .badge-count.pulse { animation: pulse 1.5s infinite; }
-    @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.16); } }
-
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 0.45rem;
-      flex-wrap: wrap;
-    }
-
-    .sync-pill {
-      background: rgba(16, 185, 129, 0.2);
-      border: 1px solid rgba(52, 211, 153, 0.45);
-      color: #a7f3d0;
-      padding: 0.3rem 0.58rem;
-      border-radius: 7px;
-      font-size: 0.72rem;
-      display: flex;
-      align-items: center;
-      gap: 0.3rem;
-    }
-
-    .btn-settings-nav {
-      background: rgba(255,255,255,0.16);
-      color: #fff;
-      border: 1px solid rgba(255,255,255,0.28);
-      padding: 0.38rem 0.72rem;
-      border-radius: 7px;
-      font-size: 0.78rem;
-      font-weight: 800;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-      transition: 0.2s;
-    }
-
-    .btn-settings-nav:hover { background: rgba(255,255,255,0.26); }
-
-    .btn-logout-nav {
-      background: rgba(220, 38, 38, 0.25);
-      color: #fecaca;
-      border: 1px solid rgba(248, 113, 113, 0.4);
-      padding: 0.38rem 0.68rem;
-      border-radius: 7px;
-      font-size: 0.78rem;
-      font-weight: 800;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.3rem;
-    }
-
-    .btn-logout-nav:hover { background: rgba(220, 38, 38, 0.45); color: #fff; }
-
-    .live-clock {
-      background: rgba(0,0,0,0.28);
-      padding: 0.35rem 0.65rem;
-      border-radius: 7px;
-      font-size: 0.8rem;
-      font-weight: 800;
-      direction: ltr;
-    }
-
-    /* Container & Compact Layout */
-    .container {
-      max-width: 1200px;
-      margin: 1rem auto;
-      padding: 0 0.75rem;
-    }
-
-    .tab-content { display: none; }
-    .tab-content.active { display: block; animation: fadeIn 0.22s ease; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
-      gap: 1rem;
-      align-items: start;
-    }
-
-    @media (max-width: 920px) {
-      .grid-2 { grid-template-columns: 1fr; }
-    }
-
-    .card {
-      background: var(--surface);
-      border-radius: 10px;
-      padding: 1rem 1.1rem;
-      box-shadow: var(--shadow);
-      border: 1px solid var(--border);
-    }
-
-    .card-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 0.85rem;
-      padding-bottom: 0.6rem;
-      border-bottom: 1.5px solid #e2e8f0;
-      gap: 0.5rem;
-    }
-
-    .card-header.wrap { flex-wrap: wrap; }
-    .card-header h2 { font-size: 0.98rem; font-weight: 900; display: flex; align-items: center; gap: 0.4rem; color: #0f172a; }
-
-    .hint { font-size: 0.76rem; color: var(--muted); font-weight: 500; }
-    .mb-2 { margin-bottom: 0.55rem; }
-    .text-success { color: var(--success); }
-
-    .pill {
-      background: #dbeafe;
-      color: #1e40af;
-      padding: 0.2rem 0.65rem;
-      border-radius: 999px;
-      font-size: 0.76rem;
-      font-weight: 800;
-    }
-
-    /* Filter Box inside Deputy Form */
-    .filter-box {
-      background: #f0f9ff;
-      border: 1.5px solid #bae6fd;
-      border-radius: 9px;
-      padding: 0.75rem 0.85rem;
-      margin-bottom: 0.85rem;
-    }
-
-    .filter-box-title {
-      font-size: 0.82rem;
-      color: #0369a1;
-      font-weight: 900;
-      margin-bottom: 0.55rem;
-      display: flex;
-      align-items: center;
-      gap: 0.35rem;
-    }
-
-    .form-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.75rem;
-      margin-bottom: 0.72rem;
-    }
-
-    @media (max-width: 600px) {
-      .form-row { grid-template-columns: 1fr; gap: 0.55rem; margin-bottom: 0.6rem; }
-    }
-
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-    }
-
-    .form-group label {
-      font-size: 0.8rem;
-      font-weight: 800;
-      color: #1e293b;
-    }
-
-    input, select {
-      padding: 0.48rem 0.7rem;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 7px;
-      font-size: 0.85rem;
-      font-weight: 700;
-      outline: none;
-      background: #fff;
-      color: #0f172a;
-      transition: border-color 0.2s, box-shadow 0.2s;
-      width: 100%;
-    }
-
-    input:focus, select:focus {
-      border-color: var(--primary-light);
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
-    }
-
-    /* Buttons */
-    .btn {
-      padding: 0.5rem 0.95rem;
-      border: none;
-      border-radius: 7px;
-      font-size: 0.84rem;
-      font-weight: 800;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.4rem;
-      transition: all 0.2s;
-    }
-
-    .btn-primary { background: var(--primary-light); color: #fff; }
-    .btn-primary:hover { background: var(--primary); }
-    .btn-success { background: var(--success); color: #fff; }
-    .btn-success:hover { background: #166534; }
-    .btn-danger { background: var(--danger); color: #fff; }
-    .btn-danger:hover { background: #991b1b; }
-    .btn-secondary { background: #64748b; color: #fff; }
-    .btn-secondary:hover { background: #475569; }
-    .btn-outline { background: #fff; border: 1.5px solid #cbd5e1; color: var(--text); }
-    .btn-outline:hover { background: #f8fafc; }
-    .btn-block { width: 100%; margin-top: 0.4rem; padding: 0.65rem; font-size: 0.9rem; }
-    .btn-sm { padding: 0.35rem 0.68rem; font-size: 0.76rem; }
-
-    /* Request List */
-    .request-list {
-      display: flex;
-      flex-direction: column;
-      gap: 0.6rem;
-      max-height: 520px;
-      overflow-y: auto;
-    }
-
-    .req-item {
-      border: 1.5px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 0.68rem 0.75rem;
-      background: #f8fafc;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 0.55rem;
-    }
-
-    .req-item h4 { font-size: 0.88rem; font-weight: 900; color: #0f172a; }
-    .req-item p { font-size: 0.76rem; color: var(--muted); font-weight: 600; margin-top: 0.1rem; }
-
-    .status-badge {
-      padding: 0.2rem 0.58rem;
-      border-radius: 999px;
-      font-size: 0.72rem;
-      font-weight: 800;
-      white-space: nowrap;
-    }
-    .status-pending { background: #fef3c7; color: #b45309; }
-    .status-approved { background: #dcfce7; color: #15803d; }
-    .status-rejected { background: #fee2e2; color: #b91c1c; }
-
-    /* Admin Tab */
-    .admin-banner {
-      background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
-      color: #fff;
-      padding: 1rem 1.25rem;
-      border-radius: 10px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      margin-bottom: 1rem;
-      box-shadow: var(--shadow);
-    }
-
-    .admin-banner h2 { font-size: 1.04rem; font-weight: 900; }
-    .admin-banner p { font-weight: 600; font-size: 0.82rem; opacity: 0.95; }
-
-    .admin-quick-stats { display: flex; gap: 0.65rem; }
-    .mini-stat {
-      background: rgba(255,255,255,0.16);
-      padding: 0.42rem 0.85rem;
-      border-radius: 8px;
-      text-align: center;
-    }
-    .mini-stat span { display: block; font-size: 1.2rem; font-weight: 900; }
-    .mini-stat small { font-size: 0.72rem; font-weight: 700; }
-
-    .section-title { font-size: 0.95rem; font-weight: 900; margin-bottom: 0.7rem; color: #1e293b; }
-    .mt-4 { margin-top: 1.4rem; }
-
-    .cards-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-      gap: 0.85rem;
-    }
-
-    .admin-card {
-      background: #fff;
-      border-radius: 10px;
-      padding: 0.95rem;
-      border: 1px solid var(--border);
-      box-shadow: var(--shadow);
-      border-right: 4px solid #d97706;
-    }
-    .admin-card.approved { border-right-color: var(--success); }
-    .admin-card.rejected { border-right-color: var(--danger); }
-
-    .admin-card-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      margin-bottom: 0.55rem;
-    }
-    .admin-card-top h4 { font-size: 0.94rem; font-weight: 900; }
-
-    .admin-card-details {
-      font-size: 0.8rem;
-      color: #334155;
-      display: grid;
-      gap: 0.25rem;
-      margin-bottom: 0.75rem;
-      background: #f8fafc;
-      padding: 0.58rem;
-      border-radius: 7px;
-      font-weight: 600;
-    }
-
-    .admin-card-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; }
-
-    /* Reports & Stats */
-    .stats-row {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 0.75rem;
-      margin-bottom: 1rem;
-    }
-
-    @media (max-width: 768px) {
-      .stats-row { grid-template-columns: repeat(2, 1fr); }
-    }
-
-    .stat-card {
-      background: #fff;
-      padding: 0.85rem 0.95rem;
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      gap: 0.7rem;
-      box-shadow: var(--shadow);
-      border: 1px solid var(--border);
-    }
-
-    .stat-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: 9px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.15rem;
-      flex-shrink: 0;
-    }
-    .stat-icon.blue { background: #dbeafe; color: #1d4ed8; }
-    .stat-icon.green { background: #dcfce7; color: #15803d; }
-    .stat-icon.amber { background: #fef3c7; color: #b45309; }
-    .stat-icon.red { background: #fee2e2; color: #b91c1c; }
-
-    .stat-card h3 { font-size: 1.3rem; font-weight: 900; line-height: 1.15; }
-    .stat-card p { font-size: 0.76rem; color: var(--muted); font-weight: 700; }
-
-    .toolbar { display: flex; gap: 0.45rem; flex-wrap: wrap; }
-    .toolbar input, .toolbar select { width: auto; min-width: 135px; font-size: 0.8rem; padding: 0.42rem 0.65rem; }
-    .table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-
-    .data-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.8rem;
-    }
-    .data-table th, .data-table td {
-      padding: 0.55rem 0.55rem;
-      text-align: center;
-      border-bottom: 1px solid #e2e8f0;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-    .data-table th { background: #f8fafc; font-weight: 900; color: #1e293b; }
-    .data-table tr:hover { background: #f8fafc; }
-
-    /* Mobile-First Responsive Media Queries */
-    @media (max-width: 680px) {
-      .navbar {
-        padding: 0.55rem 0.75rem;
-        gap: 0.5rem;
-      }
-      .brand h1 { font-size: 0.92rem; }
-      .brand span { font-size: 0.68rem; }
-      .role-switcher {
-        width: 100%;
-        justify-content: space-between;
-      }
-      .role-btn {
-        flex: 1;
-        justify-content: center;
-        padding: 0.42rem 0.45rem;
-        font-size: 0.76rem;
-      }
-      .header-actions {
-        width: 100%;
-        justify-content: space-between;
-      }
-      .toolbar {
-        width: 100%;
-      }
-      .toolbar input, .toolbar select, .toolbar .btn {
-        flex: 1 1 45%;
-        min-width: 0;
-      }
-      .cards-grid {
-        grid-template-columns: 1fr;
-      }
-      .permit-signatures {
-        grid-template-columns: 1fr;
-        gap: 0.5rem;
-      }
-      .unified-official-header {
-        grid-template-columns: 1fr;
-        text-align: center;
-      }
-      .header-right-info, .header-left-info {
-        text-align: center;
-      }
-    }
-
-    /* Modals */
-    .modal {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.68);
-      z-index: 200;
-      align-items: center;
-      justify-content: center;
-      padding: 0.65rem;
-      overflow-y: auto;
-    }
-    .modal.open { display: flex; }
-
-    .modal-content {
-      background: #fff;
-      border-radius: 11px;
-      width: 96%;
-      max-width: 680px;
-      padding: 1.1rem;
-      box-shadow: 0 20px 40px rgba(0,0,0,0.24);
-      max-height: 92vh;
-      overflow-y: auto;
-      overflow-x: hidden;
-    }
-
-    .modal-content.wide-report-modal {
-      max-width: 1020px;
-    }
-
-    .permit-preview-wrapper {
-      background: #e2e8f0;
-      padding: 0.85rem;
-      border-radius: 9px;
-      border: 1px solid #cbd5e1;
-      overflow-x: auto;
-    }
-
-    .settings-modal-box { max-width: 640px; }
-
-    .settings-section {
-      border: 1px solid #e2e8f0;
-      border-radius: 9px;
-      padding: 0.85rem;
-      margin-bottom: 0.85rem;
-      background: #fafafa;
-    }
-
-    .settings-section h4 {
-      font-size: 0.88rem;
-      font-weight: 900;
-      margin-bottom: 0.6rem;
-      color: var(--primary);
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-    }
-
-    .excel-box {
-      background: #f0fdf4;
-      border-color: #bbf7d0;
-    }
-
-    .excel-actions {
-      display: flex;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-      margin-bottom: 0.65rem;
-    }
-
-    .db-status-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.45rem;
-      font-size: 0.78rem;
-      padding-top: 0.5rem;
-      border-top: 1px dashed #86efac;
-    }
-
-    .modal-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-bottom: 1.5px solid #e2e8f0;
-      padding-bottom: 0.55rem;
-      margin-bottom: 0.75rem;
-    }
-    .modal-header h3 { font-size: 0.96rem; font-weight: 900; display: flex; align-items: center; gap: 0.4rem; }
-
-    .close-btn {
-      background: none;
-      border: none;
-      font-size: 1.5rem;
-      cursor: pointer;
-      color: var(--muted);
-      line-height: 1;
-    }
-
-    .modal-footer {
-      display: flex;
-      justify-content: flex-end;
-      gap: 0.5rem;
-      margin-top: 0.85rem;
-      padding-top: 0.65rem;
-      border-top: 1px solid #e2e8f0;
-    }
-
-    .flex-gap { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-
-    /* Toast */
-    .toast-container {
-      position: fixed;
-      bottom: 1rem;
-      left: 1rem;
-      right: 1rem;
-      max-width: 380px;
-      z-index: 300;
-      display: flex;
-      flex-direction: column;
-      gap: 0.45rem;
-    }
-    .toast {
-      background: #0f172a;
-      color: #fff;
-      padding: 0.68rem 0.95rem;
-      border-radius: 9px;
-      box-shadow: 0 8px 20px rgba(0,0,0,0.22);
-      font-size: 0.82rem;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      border-right: 4px solid #38bdf8;
-    }
-
-    /* =========================================================
-       OFFICIAL ORNAMENTAL DOUBLE FRAME & UNIFIED HEADER
-       ========================================================= */
-    .official-doc-frame {
-      position: relative;
-      background: #ffffff;
-      border: 3px double #0f766e;
-      outline: 1.5px solid #1e3a8a;
-      outline-offset: -7px;
-      border-radius: 8px;
-      padding: 1.15rem 1.3rem;
-      color: #0f172a;
-      margin: 0 auto;
-      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
-      box-sizing: border-box;
-      width: 100%;
-    }
-
-    .official-doc-frame.compact-permit {
-      max-width: 620px;
-      padding: 1rem 1.15rem;
-    }
-
-    .official-doc-frame.full-report {
-      max-width: 100%;
-      width: 100%;
-      padding: 1.2rem 1.35rem;
-    }
-
-    .corner-ornament {
-      position: absolute;
-      width: 16px;
-      height: 16px;
-      border-color: #0f766e;
-      border-style: solid;
-      pointer-events: none;
-    }
-    .corner-tl { top: 4px; left: 4px; border-width: 2.5px 0 0 2.5px; }
-    .corner-tr { top: 4px; right: 4px; border-width: 2.5px 2.5px 0 0; }
-    .corner-bl { bottom: 4px; left: 4px; border-width: 0 0 2.5px 2.5px; }
-    .corner-br { bottom: 4px; right: 4px; border-width: 0 2.5px 2.5px 0; }
-
-    /* Unified Header with Centered Ministry Logo */
-    .unified-official-header {
-      display: grid;
-      grid-template-columns: 1.25fr auto 1.25fr;
-      align-items: center;
-      gap: 0.75rem;
-      border-bottom: 2px solid #0f766e;
-      padding-bottom: 0.65rem;
-      margin-bottom: 0.75rem;
-    }
-
-    .header-right-info {
-      text-align: right;
-      font-size: 0.78rem;
-      line-height: 1.48;
-      font-weight: 800;
-      color: #0f172a;
-    }
-
-    .header-center-logo {
-      text-align: center;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .header-center-logo img {
-      height: 54px;
-      width: auto;
-      object-fit: contain;
-    }
-
-    .header-left-info {
-      text-align: left;
-      font-size: 0.78rem;
-      line-height: 1.48;
-      font-weight: 800;
-      color: #1e3a8a;
-    }
-
-    .doc-banner-title {
-      text-align: center;
-      background: linear-gradient(90deg, #f0fdfa 0%, #e0f2fe 50%, #f0fdfa 100%);
-      padding: 0.38rem 0.75rem;
-      border-radius: 6px;
-      font-weight: 900;
-      font-size: 0.96rem;
-      margin-bottom: 0.75rem;
-      border: 1.5px solid #0f766e;
-      color: #0f172a;
-      letter-spacing: 0.2px;
-    }
-
-    /* Permit Table */
-    .permit-table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-bottom: 0.6rem;
-      font-size: 0.8rem;
-    }
-
-    .permit-table td {
-      border: 1px solid #94a3b8;
-      padding: 0.36rem 0.55rem;
-      font-weight: 700;
-    }
-
-    .permit-table td.lbl {
+      font-family: 'Cairo', sans-serif;
       background: #f1f5f9;
-      font-weight: 900;
-      width: 22%;
-      color: #1e3a8a;
+      color: #0f172a;
+      margin: 0;
     }
-
-    .permit-notes-line {
-      font-size: 0.78rem;
-      background: #f8fafc;
-      padding: 0.38rem 0.6rem;
-      border: 1px dashed #64748b;
-      border-radius: 5px;
-      margin-bottom: 0.65rem;
-      font-weight: 700;
-    }
-
-    .permit-signatures {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 0.75rem;
-      text-align: center;
-      padding-top: 0.55rem;
-      border-top: 1.5px solid #cbd5e1;
-      font-size: 0.78rem;
-    }
-
-    .permit-signatures strong { color: #0f766e; font-weight: 900; }
-
-    .sig-box {
-      height: 44px;
-      border-bottom: 1px dashed #475569;
-      margin: 0.15rem 0.4rem;
-      display: flex;
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(3px);
+      z-index: 50;
       align-items: center;
       justify-content: center;
-      overflow: hidden;
+      padding: 1rem;
     }
-
-    .sig-box img {
-      max-height: 40px;
-      max-width: 100%;
-      object-fit: contain;
-    }
-
-    /* Electronic Signature Pad Styles */
-    .sig-pad-wrapper {
-      background: #f8fafc;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 10px;
-      padding: 0.65rem;
-      margin-bottom: 0.85rem;
-    }
-
-    .sig-pad-header {
+    .modal-backdrop.open {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 0.4rem;
-      font-size: 0.84rem;
-      font-weight: 800;
-      color: #1e3a8a;
     }
-
-    .sig-canvas-box {
-      position: relative;
-      background: #ffffff;
-      border: 1.5px dashed #93c5fd;
-      border-radius: 8px;
-      height: 110px;
-      width: 100%;
+    .sig-canvas {
       touch-action: none;
       cursor: crosshair;
-      overflow: hidden;
-    }
-
-    .sig-canvas-box canvas {
+      background: #ffffff;
+      border: 2px dashed #2563eb;
+      border-radius: 0.75rem;
       width: 100%;
-      height: 100%;
-      display: block;
+      height: 170px;
     }
-
-    .sig-placeholder-text {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #94a3b8;
-      font-size: 0.8rem;
-      pointer-events: none;
-      font-weight: 600;
-    }
-
-    /* Report Summary Strip inside Framed Report */
-    .report-summary-strip {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 0.6rem;
-      margin-bottom: 0.85rem;
-    }
-
-    .rep-sum-box {
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      padding: 0.45rem;
-      text-align: center;
-      background: #f8fafc;
-    }
-
-    .rep-sum-box strong {
-      display: block;
-      font-size: 1.1rem;
-      font-weight: 900;
-      color: #1e3a8a;
-    }
-
-    .rep-sum-box span {
-      font-size: 0.76rem;
-      color: #334155;
-      font-weight: 800;
-    }
-
-    .report-print-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.72rem;
-      margin-bottom: 0.85rem;
-      table-layout: auto;
-    }
-
-    .report-print-table th, .report-print-table td {
-      border: 1px solid #64748b;
-      padding: 0.35rem 0.28rem;
-      text-align: center;
-      font-weight: 700;
-      word-break: normal;
-      overflow-wrap: break-word;
-    }
-
-    .report-print-table th {
-      background: #0f766e;
-      color: #ffffff;
-      font-weight: 900;
-      white-space: nowrap;
-      font-size: 0.7rem;
-    }
-
-    .report-print-table tr:nth-child(even) {
-      background: #f8fafc;
-    }
-
-    .report-footer-sigs {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-top: 1rem;
-      padding-top: 0.65rem;
-      border-top: 1.5px solid #cbd5e1;
-      font-size: 0.84rem;
-      font-weight: 800;
-    }
-
-    /* Print Rules - Adaptive Portrait & Landscape */
-    .print-only { display: none; }
-
     @media print {
-      @page {
-        size: auto;
-        margin: 8mm;
-      }
       .no-print { display: none !important; }
-      .print-only { display: block !important; }
-      body { background: #fff; margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-
-      .official-doc-frame.compact-permit {
-        max-width: 100%;
-        width: 100%;
-        box-shadow: none;
-        page-break-inside: avoid;
-      }
-
-      .official-doc-frame.full-report {
-        box-shadow: none;
-        width: 100%;
-        padding: 0.85rem 1rem;
-      }
-
-      .report-print-table {
-        width: 100%;
-        font-size: 9.5px;
-      }
-
-      .report-print-table th {
-        font-size: 9px;
-        padding: 4px 3px;
-        white-space: nowrap;
-      }
-
-      .report-print-table td {
-        padding: 4px 3px;
-      }
-    }
-
-    @media print and (orientation: landscape) {
-      .report-print-table {
-        font-size: 11px;
-      }
-      .report-print-table th {
-        font-size: 10.5px;
-        padding: 5px 4px;
-      }
-      .report-print-table td {
-        padding: 5px 4px;
-      }
+      body { background: #ffffff !important; }
+      .print-only { display: block !important; box-shadow: none !important; border: none !important; }
     }
   </style>
 </head>
-<body>
-  <!-- LOGIN GATEWAY OVERLAY -->
-  <div id="login-overlay" class="login-overlay no-print">
-    <div class="login-card">
-      <div class="login-header">
-        <img src="https://imgg.io/images/2026/10/08/3a569384448cf40c2b220b57f6fb5653.png" alt="شعار وزارة التعليم" onerror="this.style.display='none'" />
-        <h2>بوابة نظام استئذان الطلاب الذكي</h2>
-        <p>دخول آمن بصلاحيات مستقلة وخصوصية كاملة لبيانات المدرسة</p>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="no-print fixed bottom-5 left-1/2 -translate-x-1/2 z-[100] hidden bg-slate-900 text-white px-5 py-3 rounded-xl shadow-xl font-bold text-sm flex items-center gap-2 transition-all">
+    <i class="fa-solid fa-circle-check text-emerald-400"></i>
+    <span id="toast-text">تم بنجاح</span>
+  </div>
+
+  <!-- ================= LOGIN SCREEN ================= -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 sm:p-8">
+      <div class="text-center mb-6">
+        <div class="w-16 h-16 mx-auto bg-blue-100 text-blue-800 rounded-2xl flex items-center justify-center text-3xl mb-3 shadow-inner">
+          <i class="fa-solid fa-school-flag"></i>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-black text-slate-900">بوابة الاستئذان المدرسي</h1>
+        <p class="text-xs text-slate-500 font-semibold mt-1" id="login-school-subtitle">منصة إلكترونية مستقلة لتنظيم استئذان الطلاب</p>
       </div>
 
-      <div class="role-select-cards">
-        <div class="role-choice active" id="choice-deputy" onclick="selectLoginRole('deputy')">
-          <i class="fa-solid fa-user-tie"></i>
-          <span>حساب الوكيل</span>
-          <small>الصلاحيات الكاملة وإدارة النظام</small>
-        </div>
-        <div class="role-choice" id="choice-admin" onclick="selectLoginRole('admin')">
-          <i class="fa-solid fa-shield-halved"></i>
-          <span>الموظف الإداري</span>
-          <small>اعتماد الخروج والطباعة والإحصائيات</small>
-        </div>
-      </div>
-
-      <form onsubmit="handleLogin(event)">
-        <div class="form-group mb-2">
-          <label><i class="fa-solid fa-school"></i> رمز المدرسة الخاص (لعزل البيانات بين المدارس)</label>
-          <input type="text" id="login-school-code" required placeholder="مثال: NAJRAN-101" value="NAJRAN-101" style="text-transform:uppercase;direction:ltr;text-align:right;" />
+      <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">رمز المدرسة (للربط والمزامنة)</label>
+          <input type="text" id="login-code" value="NAJRAN-101" required
+            class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm font-bold text-slate-800 focus:ring-2 focus:ring-blue-600 focus:outline-none uppercase" />
         </div>
 
-        <div class="form-group mb-2">
-          <label><i class="fa-solid fa-id-badge"></i> اسم المستخدم (اختياري - يُجلب المعتمد تلقائياً)</label>
-          <input type="text" id="login-user-name" placeholder="يُجلب الاسم المعتمد من الإعدادات أو اكتبه هنا" />
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">الدور الوظيفي</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="role-btn-deputy" onclick="selectLoginRole('deputy')"
+              class="py-2.5 px-3 rounded-xl text-xs font-bold border-2 border-blue-700 bg-blue-50 text-blue-900 flex items-center justify-center gap-2 transition">
+              <i class="fa-solid fa-user-tie"></i> الوكيل
+            </button>
+            <button type="button" id="role-btn-admin" onclick="selectLoginRole('admin')"
+              class="py-2.5 px-3 rounded-xl text-xs font-bold border-2 border-slate-200 bg-white text-slate-600 flex items-center justify-center gap-2 transition">
+              <i class="fa-solid fa-id-card-clip"></i> الموظف الإداري
+            </button>
+          </div>
+          <input type="hidden" id="login-role" value="deputy" />
         </div>
 
-        <div class="form-group mb-2">
-          <label><i class="fa-solid fa-key"></i> رمز الدخول السري (PIN)</label>
-          <input type="text" inputmode="numeric" pattern="[0-9]*" id="login-pin" required placeholder="أدخل رمز الصلاحية..." style="-webkit-text-security:disc;" autocomplete="off" />
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">الرمز السري (PIN)</label>
+          <input type="password" id="login-pin" placeholder="أدخل الرمز السري" required
+            class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm font-bold text-slate-800 focus:ring-2 focus:ring-blue-600 focus:outline-none tracking-widest" />
         </div>
 
-        <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block">
-          <i class="fa-solid fa-right-to-bracket"></i> تسجيل الدخول للنظام
+        <label class="flex items-start gap-2 text-[11px] text-slate-700 font-semibold leading-relaxed cursor-pointer">
+          <input type="checkbox" id="login-terms-agree" checked class="mt-1 accent-blue-700" />
+          <span>أقر بأنني مخول باستخدام حساب المدرسة، وأوافق على
+            <button type="button" onclick="openLegalModal('terms')" class="text-blue-800 underline font-bold">شروط الاستخدام</button>
+            و
+            <button type="button" onclick="openLegalModal('privacy')" class="text-blue-800 underline font-bold">سياسة الخصوصية</button>.
+          </span>
+        </label>
+
+        <button type="submit"
+          class="w-full py-3 bg-blue-800 hover:bg-blue-900 text-white rounded-xl font-bold text-sm shadow-lg transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-right-to-bracket"></i> تسجيل الدخول
         </button>
       </form>
 
-      <div style="text-align:center;">
-        <button type="button" class="forgot-pin-link" onclick="toggleRecoveryBox()">
-          <i class="fa-solid fa-envelope-open-text"></i> نسيت الرمز السري؟ استعادة عبر البريد الإلكتروني
-        </button>
+      <div class="mt-4 p-3 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-600 leading-relaxed">
+        <div class="font-bold text-slate-800 mb-1">رموز الدخول الافتراضية للتجربة:</div>
+        • <strong>الوكيل (صلاحيات كاملة):</strong> <code class="bg-slate-200 px-1.5 py-0.5 rounded font-bold">1111</code><br />
+        • <strong>الموظف الإداري (البوابة):</strong> <code class="bg-slate-200 px-1.5 py-0.5 rounded font-bold">2222</code>
       </div>
 
-      <div id="recovery-box" class="recovery-box">
-        <div class="form-group mb-2">
-          <label>أدخل البريد الإلكتروني المسجل في إعدادات المدرسة:</label>
-          <input type="email" id="recovery-email-input" placeholder="example@gmail.com" />
+      <div class="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-xl text-[10.5px] text-amber-900 leading-relaxed">
+        <div class="font-extrabold mb-0.5"><i class="fa-solid fa-circle-exclamation"></i> تنبيه الاستقلالية:</div>
+        بوابة الاستئذان المدرسي منصة إلكترونية مستقلة، وليست تابعة لوزارة التعليم ولا معتمدة منها، ولا تمثل أي جهة حكومية. وتبقى المدرسة مسؤولة عن قراراتها وإجراءاتها الداخلية.
+        <div class="mt-1.5 pt-1.5 border-t border-amber-200/70 text-slate-600">
+          تُحفظ بعض بيانات التشغيل محليًا على جهاز المستخدم لتسريع العمل، وتُزامن سحابيًا لتمكين العمل من أجهزة مختلفة.
         </div>
-        <button type="button" id="btn-recover-email" class="btn btn-success btn-sm btn-block" onclick="recoverPinsByEmail()">
-          <i class="fa-solid fa-paper-plane"></i> إرسال الرموز السرية مباشرة إلى صندوق الوارد
-        </button>
-        <div id="recovery-result" style="margin-top:0.5rem;font-weight:800;color:#0f172a;"></div>
-      </div>
-
-      <div class="login-hint-box">
-        <strong>رموز الدخول الافتراضية لأول مرة (ويتحكم بها الوكيل من الإعدادات):</strong><br/>
-        • رمز دخول <strong>الوكيل (صلاحيات كاملة)</strong>: <code>1111</code> | <strong>الموظف الإداري</strong>: <code>2222</code><br/>
-        • كل مدرسة لها مساحة بيانات مستقلة ومجانية 100% حسب <strong>رمز المدرسة</strong>.
       </div>
     </div>
   </div>
 
-  <!-- Top Navbar -->
-  <header class="navbar no-print">
-    <div class="brand">
-      <div class="brand-icon">
-        <img src="https://imgg.io/images/2026/10/08/3a569384448cf40c2b220b57f6fb5653.png" alt="شعار الوزارة" onerror="this.style.display='none'" />
-      </div>
-      <div>
-        <h1>نظام استئذان الطلاب الذكي</h1>
-        <span id="school-subtitle">مدرسة المغيرة بن شعبة المتوسطة والثانوية - إدارة تعليم نجران</span>
-      </div>
-    </div>
+  <!-- ================= MAIN APP ================= -->
+  <div id="app-screen" class="hidden flex-col min-h-screen">
 
-    <div class="role-switcher">
-      <button class="role-btn active" id="nav-tab-deputy" data-tab="deputy" onclick="switchTab('deputy')">
-        <i class="fa-solid fa-user-tie"></i>
-        <span>حساب الوكيل</span>
-      </button>
-      <button class="role-btn" id="nav-tab-admin" data-tab="admin" onclick="switchTab('admin')">
-        <i class="fa-solid fa-shield-halved"></i>
-        <span>الموظف الإداري (البوابة)</span>
-        <span class="badge-count" id="pending-badge">0</span>
-      </button>
-      <button class="role-btn" id="nav-tab-reports" data-tab="reports" onclick="switchTab('reports')">
-        <i class="fa-solid fa-chart-pie"></i>
-        <span>الإحصائيات والتقارير</span>
-      </button>
-    </div>
-
-    <div class="header-actions">
-      <div class="sync-pill" id="sync-status-pill" onclick="manualForceSync()" style="cursor:pointer;" title="اضغط للمزامنة الفورية الآن بين اللابتوب والجوال">
-        <i class="fa-solid fa-rotate"></i>
-        <span id="active-school-code-label">NAJRAN-101</span>
-      </div>
-      <button class="btn-settings-nav" id="nav-settings-btn" onclick="openSettingsModal()" title="إعدادات المدرسة والطلاب">
-        <i class="fa-solid fa-gear"></i> <span>الإعدادات والطلاب</span>
-      </button>
-      <button class="btn-logout-nav" onclick="logoutUser()" title="تبديل الحساب أو تسجيل الخروج">
-        <i class="fa-solid fa-arrow-right-from-bracket"></i> <span>خروج</span>
-      </button>
-      <div class="live-clock" id="live-clock">--:--</div>
-    </div>
-  </header>
-
-  <!-- Toast Notification -->
-  <div id="toast-container" class="toast-container no-print"></div>
-
-  <!-- Main Container -->
-  <main class="container no-print">
-    <!-- TAB 1: DEPUTY VIEW -->
-    <section id="tab-deputy" class="tab-content active">
-      <div class="grid-2">
-        <!-- New Permission Form -->
-        <div class="card">
-          <div class="card-header">
-            <h2><i class="fa-solid fa-file-circle-plus"></i> تسجيل طلب استئذان جديد</h2>
-            <span class="pill" id="students-db-badge">0 طالب مسجل</span>
+    <!-- Top Navigation Bar -->
+    <header class="no-print bg-slate-900 text-white shadow-md sticky top-0 z-30">
+      <div class="max-w-6xl mx-auto px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-lg">
+            <i class="fa-solid fa-school"></i>
           </div>
-          <form id="permission-form" onsubmit="submitPermission(event)">
-            <!-- Step 1: Filter by Grade & Class -->
-            <div class="filter-box">
-              <div class="filter-box-title"><i class="fa-solid fa-filter"></i> 1. تحديد الصف والفصل واختيار الطالب من القائمة</div>
-              <div class="form-row">
-                <div class="form-group">
-                  <label>الصف الدراسي *</label>
-                  <select id="grade" required onchange="onGradeChange()">
-                    <option value="">اختر الصف...</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label>الفصل / الشعبة *</label>
-                  <select id="classSection" required onchange="onClassChange()">
-                    <option value="">اختر الفصل...</option>
-                  </select>
-                </div>
-              </div>
+          <div>
+            <h2 id="nav-school-name" class="text-sm font-black leading-tight">مدرسة المغيرة بن شعبة المتوسطة والثانوية</h2>
+            <p id="nav-role-badge" class="text-[11px] text-blue-200 font-semibold">وكيل شؤون الطلاب</p>
+          </div>
+        </div>
 
-              <div class="form-group">
-                <label>اختيار اسم الطالب (أو كتابة الاسم يدوياً بالأسفل) *</label>
-                <select id="studentSelect" onchange="onStudentSelected()">
-                  <option value="">-- اختر الصف والفصل أولاً لعرض الطلاب --</option>
-                </select>
-              </div>
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <button type="button" onclick="openSettingsModal()" id="btn-settings"
+            class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-lg text-xs font-bold flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-gear"></i> <span class="hidden sm:inline">الإعدادات</span>
+          </button>
+          <button type="button" onclick="manualSync()" id="sync-status-btn"
+            class="px-2.5 py-1.5 bg-emerald-700 hover:bg-emerald-600 rounded-lg text-[11px] font-bold flex items-center gap-1 transition">
+            <i class="fa-solid fa-rotate"></i> <span id="sync-code-label">NAJRAN-101</span>
+          </button>
+          <button type="button" onclick="logout()"
+            class="px-2.5 py-1.5 bg-rose-700 hover:bg-rose-600 rounded-lg text-xs font-bold flex items-center gap-1 transition">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i> <span class="hidden sm:inline">خروج</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- View Tabs (Deputy can switch, Admin sees Gate) -->
+      <div class="bg-slate-800 border-t border-slate-700">
+        <div class="max-w-6xl mx-auto px-3 sm:px-4 flex gap-1 overflow-x-auto py-1.5">
+          <button type="button" onclick="switchTab('deputy')" id="tab-deputy"
+            class="px-4 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white whitespace-nowrap flex items-center gap-1.5">
+            <i class="fa-solid fa-file-circle-plus"></i> شاشة الوكيل (إصدار الطلب)
+          </button>
+          <button type="button" onclick="switchTab('admin')" id="tab-admin"
+            class="px-4 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-700 whitespace-nowrap flex items-center gap-1.5">
+            <i class="fa-solid fa-door-open"></i> شاشة الموظف الإداري (البوابة)
+            <span id="pending-badge" class="bg-rose-500 text-white text-[10px] px-1.5 py-0.2 rounded-full">0</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Content Container -->
+    <main class="max-w-6xl w-full mx-auto px-3 sm:px-4 py-5 flex-1">
+
+      <!-- DEPUTY VIEW -->
+      <section id="view-deputy" class="space-y-5">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+          <h3 class="text-base font-black text-slate-800 mb-4 flex items-center gap-2">
+            <i class="fa-solid fa-plus-circle text-blue-700"></i> تسجيل طلب استئذان جديد
+          </h3>
+          <form id="request-form" onsubmit="createRequest(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">اسم الطالب</label>
+              <input type="text" id="req-student" required placeholder="مثال: محمد عبدالله القحطاني"
+                class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none" />
             </div>
-
-            <!-- Step 2: Student & Guardian Details -->
-            <div class="form-row">
-              <div class="form-group">
-                <label>اسم الطالب الرباعي *</label>
-                <input type="text" id="studentName" required placeholder="يظهر تلقائياً عند اختيار الطالب أو اكتبه يدوياً" />
-              </div>
-              <div class="form-group">
-                <label>الرقم الأكاديمي *</label>
-                <input type="text" id="academicId" required placeholder="الرقم الأكاديمي للطالب" />
-              </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">الصف / الفصل</label>
+              <input type="text" id="req-grade" required placeholder="مثال: ثاني متوسط / أ"
+                class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none" />
             </div>
-
-            <div class="form-row">
-              <div class="form-group">
-                <label>اسم المستلم (ولي الأمر - قابل للتعديل) *</label>
-                <input type="text" id="guardianName" required placeholder="اسم ولي الأمر المستلم" />
-              </div>
-              <div class="form-group">
-                <label>صلة القرابة *</label>
-                <select id="relation" required>
-                  <option value="الأب">الأب</option>
-                  <option value="الأخ">الأخ</option>
-                  <option value="العم">العم</option>
-                  <option value="الخال">الخال</option>
-                  <option value="الأم">الأم</option>
-                  <option value="مفوض رسمي">مفوض رسمي</option>
-                </select>
-              </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">اسم ولي الأمر / المستلم</label>
+              <input type="text" id="req-guardian" required placeholder="مثال: عبدالله القحطاني"
+                class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none" />
             </div>
-
-            <div class="form-row">
-              <div class="form-group">
-                <label>رقم جوال ولي الأمر *</label>
-                <input type="tel" id="guardianPhone" required placeholder="05XXXXXXXX" />
-              </div>
-              <div class="form-group">
-                <label>اسم الوكيل المصرّح *</label>
-                <input type="text" id="deputyName" required />
-              </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">رقم جوال المستلم</label>
+              <input type="tel" id="req-phone" required placeholder="05XXXXXXXX"
+                class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none" />
             </div>
-
-            <div class="form-row">
-              <div class="form-group">
-                <label>سبب الاستئذان *</label>
-                <select id="reason" required>
-                  <option value="موعد طبي / مستشفى">موعد طبي / مستشفى</option>
-                  <option value="ظرف عائلي طارئ">ظرف عائلي طارئ</option>
-                  <option value="مراجعة جهة حكومية">مراجعة جهة حكومية</option>
-                  <option value="وعكة صحية بالمدرسة">وعكة صحية بالمدرسة</option>
-                  <option value="أخرى">أخرى</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label>ملاحظات الوكيل</label>
-                <input type="text" id="deputyNotes" placeholder="تم التواصل مع ولي الأمر..." />
-              </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">سبب الاستئذان</label>
+              <select id="req-reason" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none">
+                <option value="موعد طبي / صحي">موعد طبي / صحي</option>
+                <option value="ظرف أسري طارئ">ظرف أسري طارئ</option>
+                <option value="مراجعة حكومية">مراجعة حكومية</option>
+                <option value="سبب آخر">سبب آخر</option>
+              </select>
             </div>
-
-            <button type="submit" class="btn btn-primary btn-block">
-              <i class="fa-solid fa-paper-plane"></i> إرسال طلب الاستئذان للموظف الإداري
-            </button>
+            <div class="flex items-end">
+              <button type="submit"
+                class="w-full py-2.5 bg-blue-800 hover:bg-blue-900 text-white rounded-xl font-bold text-sm shadow transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-paper-plane"></i> إرسال الطلب للبوابة
+              </button>
+            </div>
           </form>
         </div>
 
-        <!-- Deputy Recent Requests -->
-        <div class="card">
-          <div class="card-header">
-            <h2><i class="fa-solid fa-clock-rotate-left"></i> متابعة طلبات اليوم</h2>
-            <span class="pill" id="deputy-today-count">0 طلبات</span>
-          </div>
-          <div id="deputy-list" class="request-list"></div>
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+          <h3 class="text-base font-black text-slate-800 mb-3 flex items-center gap-2">
+            <i class="fa-solid fa-list-check text-slate-700"></i> جميع طلبات الاستئذان المسجلة اليوم
+          </h3>
+          <div id="deputy-list" class="space-y-3"></div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- TAB 2: ADMIN GATEKEEPER VIEW -->
-    <section id="tab-admin" class="tab-content">
-      <div class="admin-banner">
+      <!-- ADMIN (GATE) VIEW -->
+      <section id="view-admin" class="hidden space-y-5">
+        <div class="bg-gradient-to-l from-emerald-800 to-teal-700 text-white rounded-2xl p-4 sm:p-5 shadow flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h3 class="text-lg font-black flex items-center gap-2">
+              <i class="fa-solid fa-door-open"></i> شاشة الموظف الإداري وبوابة الخروج
+            </h3>
+            <p class="text-xs text-emerald-100 mt-1">مراجعة الطلبات الواردة، أخذ توقيع ولي الأمر المستلم، واعتماد الخروج فوراً.</p>
+          </div>
+          <div class="flex gap-3">
+            <div class="bg-white/15 backdrop-blur px-4 py-2 rounded-xl text-center">
+              <div id="stat-pending" class="text-xl font-black">0</div>
+              <div class="text-[11px] text-emerald-100">بانتظار الاعتماد</div>
+            </div>
+            <div class="bg-white/15 backdrop-blur px-4 py-2 rounded-xl text-center">
+              <div id="stat-approved" class="text-xl font-black">0</div>
+              <div class="text-[11px] text-emerald-100">تم السماح بالخروج</div>
+            </div>
+          </div>
+        </div>
+
         <div>
-          <h2><i class="fa-solid fa-door-open"></i> شاشة الموظف الإداري وبوابة الخروج</h2>
-          <p>الموظف الإداري المناوب: <strong id="banner-admin-name">أ. تركي محمد بالحارث</strong> — مراجعة الطلبات واعتماد الخروج.</p>
+          <h4 class="text-sm font-black text-slate-800 mb-2.5">الطلبات الواردة بانتظار السماح بالخروج</h4>
+          <div id="admin-pending-list" class="space-y-3"></div>
         </div>
-        <div class="admin-quick-stats">
-          <div class="mini-stat">
-            <span id="admin-stat-pending">0</span>
-            <small>بانتظار الاعتماد</small>
+
+        <div>
+          <h4 class="text-sm font-black text-slate-800 mb-2.5">الطلبات المعتمدة والمرفوضة اليوم</h4>
+          <div id="admin-done-list" class="space-y-3"></div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ================= GUARDIAN SIGNATURE MODAL ================= -->
+  <div id="sig-modal" class="modal-backdrop no-print">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden">
+      <div class="bg-blue-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 class="font-bold text-sm flex items-center gap-2">
+          <i class="fa-solid fa-signature"></i> توقيع ولي الأمر المستلم واعتماد الخروج
+        </h3>
+        <button type="button" onclick="closeSigModal()" class="text-white/80 hover:text-white text-xl">&times;</button>
+      </div>
+      <div class="p-5 space-y-3">
+        <div id="sig-student-info" class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-700 font-semibold leading-relaxed"></div>
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-bold text-slate-700">ارسم توقيع ولي الأمر داخل الإطار (بالأصبع أو الفأرة):</span>
+            <button type="button" onclick="clearSignature()" class="text-[11px] text-rose-600 font-bold hover:underline">مسح التوقيع</button>
           </div>
-          <div class="mini-stat">
-            <span id="admin-stat-approved">0</span>
-            <small>تم السماح بالخروج</small>
-          </div>
+          <canvas id="guardian-canvas" class="sig-canvas"></canvas>
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="approveWithSignature()"
+            class="flex-1 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold text-xs shadow transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-check-double"></i> اعتماد توقيع ولي الأمر والسماح بالخروج
+          </button>
+          <button type="button" onclick="closeSigModal()"
+            class="px-4 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl font-bold text-xs">
+            إلغاء
+          </button>
         </div>
       </div>
+    </div>
+  </div>
 
-      <h3 class="section-title">الطلبات الواردة بانتظار السماح بالخروج</h3>
-      <div id="admin-pending-grid" class="cards-grid"></div>
-
-      <h3 class="section-title mt-4">الطلبات المعتمدة والمرفوضة اليوم</h3>
-      <div id="admin-processed-grid" class="cards-grid"></div>
-    </section>
-
-    <!-- TAB 3: REPORTS & ANALYTICS -->
-    <section id="tab-reports" class="tab-content">
-      <div class="stats-row">
-        <div class="stat-card">
-          <div class="stat-icon blue"><i class="fa-solid fa-list-check"></i></div>
-          <div>
-            <h3 id="rep-total">0</h3>
-            <p>إجمالي الطلبات</p>
-          </div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-icon green"><i class="fa-solid fa-circle-check"></i></div>
-          <div>
-            <h3 id="rep-approved">0</h3>
-            <p>تم السماح بالخروج</p>
-          </div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-icon amber"><i class="fa-solid fa-hourglass-half"></i></div>
-          <div>
-            <h3 id="rep-pending">0</h3>
-            <p>قيد الانتظار</p>
-          </div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-icon red"><i class="fa-solid fa-circle-xmark"></i></div>
-          <div>
-            <h3 id="rep-rejected">0</h3>
-            <p>مرفوضة</p>
-          </div>
-        </div>
+  <!-- ================= PERMIT PREVIEW / PRINT MODAL ================= -->
+  <div id="permit-modal" class="modal-backdrop">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden print-only">
+      <div class="no-print bg-slate-900 text-white px-5 py-3 flex items-center justify-between">
+        <h3 class="font-bold text-sm"><i class="fa-solid fa-print"></i> تصريح خروج طالب</h3>
+        <button type="button" onclick="closePermitModal()" class="text-white/80 hover:text-white text-xl">&times;</button>
       </div>
-
-      <div class="card">
-        <div class="card-header wrap">
-          <h2><i class="fa-solid fa-table-list"></i> سجل الاستئذان المفصل والتقارير</h2>
-          <div class="toolbar">
-            <input type="text" id="search-input" placeholder="بحث بالاسم أو الرقم الأكاديمي..." oninput="renderReports()" />
-            <select id="filter-status" onchange="renderReports()">
-              <option value="all">جميع الحالات</option>
-              <option value="approved">تم الخروج (معتمد)</option>
-              <option value="pending">بانتظار الاعتماد</option>
-              <option value="rejected">مرفوض</option>
-            </select>
-            <input type="date" id="filter-date" onchange="renderReports()" />
-            <button class="btn btn-success" onclick="exportToExcel()">
-              <i class="fa-solid fa-file-excel"></i> تصدير إلى Excel
-            </button>
-            <button class="btn btn-primary" onclick="openReportPreviewModal()">
-              <i class="fa-solid fa-print"></i> معاينة وطباعة التقرير المفصل
-            </button>
-          </div>
-        </div>
-
-        <div class="table-responsive">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>التاريخ</th>
-                <th>الرقم الأكاديمي</th>
-                <th>اسم الطالب</th>
-                <th>الصف والفصل</th>
-                <th>سبب الاستئذان</th>
-                <th>الوكيل</th>
-                <th>المستلم وصلته</th>
-                <th>وقت الطلب</th>
-                <th>وقت الخروج</th>
-                <th>الموظف الإداري</th>
-                <th>الحالة</th>
-                <th>إجراءات</th>
-              </tr>
-            </thead>
-            <tbody id="reports-tbody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <!-- Modal 1: Compact Exit Permit Preview & Print -->
-  <div id="permit-modal" class="modal no-print">
-    <div id="permit-modal-dialog" class="modal-content">
-      <div class="modal-header">
-        <h3 id="permit-modal-title"><i class="fa-solid fa-print"></i> معاينة تصريح الخروج الرسمي</h3>
-        <button class="close-btn" onclick="closePermitModal()">&times;</button>
-      </div>
-      <div id="permit-preview-area" class="permit-preview-wrapper"></div>
-      <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="closePermitModal()">إغلاق</button>
-        <button class="btn btn-primary" onclick="triggerPrint()">
-          <i class="fa-solid fa-print"></i> طباعة الآن
+      <div id="permit-preview-area" class="p-6"></div>
+      <div class="no-print bg-slate-100 px-5 py-3 flex justify-end gap-2 border-t border-slate-200">
+        <button type="button" onclick="window.print()" class="px-5 py-2 bg-blue-800 hover:bg-blue-900 text-white rounded-xl font-bold text-xs flex items-center gap-1.5">
+          <i class="fa-solid fa-print"></i> طباعة التصريح
+        </button>
+        <button type="button" onclick="closePermitModal()" class="px-4 py-2 bg-slate-300 hover:bg-slate-400 text-slate-800 rounded-xl font-bold text-xs">
+          إغلاق
         </button>
       </div>
     </div>
   </div>
 
-  <!-- Modal 1.5: Guardian Electronic Signature Modal -->
-  <div id="approval-sig-modal" class="modal no-print">
-    <div class="modal-content" style="max-width: 520px;">
-      <div class="modal-header">
-        <h3><i class="fa-solid fa-pen-nib"></i> توقيع ولي الأمر المستلم لاعتماد خروج الطالب</h3>
-        <button class="close-btn" onclick="closeApprovalSigModal()">&times;</button>
+  <!-- ================= SETTINGS MODAL ================= -->
+  <div id="settings-modal" class="modal-backdrop no-print">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 class="font-bold text-sm"><i class="fa-solid fa-gear"></i> إعدادات المدرسة والرموز</h3>
+        <button type="button" onclick="closeSettingsModal()" class="text-white/80 hover:text-white text-xl">&times;</button>
       </div>
-
-      <div id="approval-student-summary" style="background:#f0f9ff;border:1px solid #bae6fd;padding:0.75rem;border-radius:8px;margin-bottom:0.85rem;font-size:0.86rem;"></div>
-
-      <div class="sig-pad-wrapper">
-        <div class="sig-pad-header">
-          <span><i class="fa-solid fa-user-check"></i> توقيع ولي الأمر المستلم (<span id="approval-guardian-label"></span>) باللون الأزرق *</span>
-          <button type="button" class="btn btn-outline btn-sm" onclick="clearSignaturePad('guardian')">
-            <i class="fa-solid fa-eraser"></i> مسح التوقيع
-          </button>
+      <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">اسم المدرسة</label>
+          <input type="text" id="set-school-name" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold" />
         </div>
-        <div class="sig-canvas-box">
-          <span class="sig-placeholder-text" id="placeholder-guardian">توقيع ولي الأمر المستلم هنا باللمس أو الفأرة...</span>
-          <canvas id="canvas-guardian-sig"></canvas>
-        </div>
-      </div>
-
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" onclick="closeApprovalSigModal()">إلغاء</button>
-        <button type="button" class="btn btn-success" onclick="confirmApprovalWithSignatures()">
-          <i class="fa-solid fa-check-double"></i> اعتماد توقيع ولي الأمر والسماح بالخروج
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal 3: School Settings, Security PINs & Excel Student Import -->
-  <div id="settings-modal" class="modal no-print">
-    <div class="modal-content settings-modal-box">
-      <div class="modal-header">
-        <h3><i class="fa-solid fa-gear"></i> إعدادات المدرسة والصلاحيات وقاعدة بيانات الطلاب</h3>
-        <button class="close-btn" onclick="closeSettingsModal()">&times;</button>
-      </div>
-
-      <div class="settings-section">
-        <h4><i class="fa-solid fa-building-columns"></i> بيانات المدرسة وأسماء المستخدمين (تظهر في الترويسة)</h4>
-        <div class="form-row">
-          <div class="form-group">
-            <label><i class="fa-solid fa-school"></i> رمز المدرسة الخاص (يُستخدم للدخول وعزل البيانات)</label>
-            <input type="text" id="setting-school-code" style="text-transform:uppercase;direction:ltr;text-align:right;" placeholder="مثال: NAJRAN-101" />
-          </div>
-          <div class="form-group">
-            <label>إدارة التعليم / المنطقة</label>
-            <input type="text" id="setting-region-name" />
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label>اسم المدرسة</label>
-            <input type="text" id="setting-school-name" />
-          </div>
-          <div class="form-group">
-            <label>اسم مدير المدرسة</label>
-            <input type="text" id="setting-principal-name" />
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label>اسم مستخدم الوكيل المعتمد</label>
-            <input type="text" id="setting-deputy-name" />
-          </div>
-          <div class="form-group">
-            <label>اسم مستخدم الموظف الإداري المعتمد</label>
-            <input type="text" id="setting-admin-name" />
-          </div>
-        </div>
-        <div class="form-group">
-          <label><i class="fa-solid fa-envelope"></i> البريد الإلكتروني لاستعادة الرموز السرية</label>
-          <input type="email" id="setting-recovery-email" placeholder="example@gmail.com" />
-        </div>
-      </div>
-
-      <div class="settings-section">
-        <h4><i class="fa-solid fa-lock"></i> تغيير الرموز السرية للصلاحيات (PIN)</h4>
-        <div class="form-row">
-          <div class="form-group">
-            <label>رمز دخول الوكيل (PIN - صلاحيات كاملة)</label>
-            <input type="text" id="setting-deputy-pin" />
-          </div>
-          <div class="form-group">
-            <label>رمز دخول الموظف الإداري (PIN - البوابة والإحصائيات)</label>
-            <input type="text" id="setting-admin-pin" />
-          </div>
-        </div>
-        <div style="margin-top:0.5rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
-          <button type="button" id="btn-send-pins-email" class="btn btn-outline btn-sm" onclick="sendPinsToEmailClient()">
-            <i class="fa-solid fa-paper-plane"></i> إرسال الرموز السرية إلى بريدي
-          </button>
-          <button type="button" class="btn btn-primary btn-sm" onclick="copyMobileQuickLink()">
-            <i class="fa-solid fa-copy"></i> نسخ رابط الدخول القصير للجوال
-          </button>
-          <button type="button" class="btn btn-success btn-sm" onclick="shareMobileWhatsAppLink()">
-            <i class="fa-brands fa-whatsapp"></i> إرسال الرابط عبر واتساب
-          </button>
-        </div>
-        <div id="mobile-link-display-box" style="display:none;margin-top:0.55rem;background:#eff6ff;border:1px solid #93c5fd;border-radius:7px;padding:0.5rem;">
-          <label style="font-size:0.75rem;color:#1e3a8a;display:block;margin-bottom:0.25rem;">رابط الدخول القصير للجوال (اضغط داخل المربع للنسخ):</label>
-          <input type="text" id="mobile-quick-url-field" readonly onclick="this.select();document.execCommand('copy');showToast('تم نسخ الرابط القصير بنجاح!');" style="font-size:0.78rem;direction:ltr;text-align:left;background:#fff;" />
-        </div>
-      </div>
-
-      <div class="settings-section">
-        <h4><i class="fa-solid fa-database"></i> إدارة سجل الاستئذان والمزامنة الاحتياطية</h4>
-        <div class="flex-gap">
-          <button type="button" class="btn btn-primary btn-sm" onclick="exportBackupJson()">
-            <i class="fa-solid fa-download"></i> حفظ نسخة احتياطية كاملة (ملف)
-          </button>
-          <label class="btn btn-outline btn-sm" style="cursor:pointer;">
-            <i class="fa-solid fa-upload"></i> استعادة نسخة احتياطية
-            <input type="file" accept=".json" onchange="importBackupJson(event)" style="display:none;" />
-          </label>
-          <button type="button" id="btn-clear-records" class="btn btn-danger btn-sm" onclick="clearAllRecords()">مسح سجل الاستئذان فقط</button>
-        </div>
-      </div>
-
-      <div class="settings-section excel-box">
-        <h4><i class="fa-solid fa-file-excel"></i> ربط وتثبيت ملف بيانات الطلاب (Excel)</h4>
-        <div id="excel-linked-banner" style="display:none;justify-content:space-between;align-items:center;background:#dcfce7;border:1px solid #86efac;padding:0.55rem 0.7rem;border-radius:7px;margin-bottom:0.55rem;gap:0.5rem;flex-wrap:wrap;">
+        <div class="grid grid-cols-2 gap-3">
           <div>
-            <strong style="color:#166534;font-size:0.8rem;"><i class="fa-solid fa-lock"></i> الملف المثبّت: <span id="linked-excel-filename"></span></strong>
-            <div id="linked-excel-date" style="font-size:0.72rem;color:#15803d;"></div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">اسم الوكيل</label>
+            <input type="text" id="set-deputy-name" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
           </div>
-          <button type="button" class="btn btn-danger btn-sm" onclick="unlinkStudentsExcel()">
-            <i class="fa-solid fa-link-slash"></i> فك الارتباط
-          </button>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">اسم الموظف الإداري</label>
+            <input type="text" id="set-admin-name" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+          </div>
         </div>
-        <div id="excel-unlinked-actions" class="excel-actions">
-          <button type="button" class="btn btn-outline btn-sm" onclick="downloadStudentTemplate()">
-            <i class="fa-solid fa-download"></i> تحميل قالب Excel
-          </button>
-          <label class="btn btn-success btn-sm" style="cursor:pointer;">
-            <i class="fa-solid fa-file-import"></i> استيراد وتثبيت ملف الطلاب
-            <input type="file" accept=".xlsx,.xls,.csv" onchange="importStudentsExcel(event)" style="display:none;" />
-          </label>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الرمز السري للوكيل</label>
+            <input type="text" id="set-deputy-pin" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الرمز السري للإداري</label>
+            <input type="text" id="set-admin-pin" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold" />
+          </div>
         </div>
-        <div class="db-status-bar">
-          <span>عدد الطلاب المسجلين حالياً: <strong id="modal-students-count">0</strong> طالب</span>
-          <button type="button" id="btn-reset-sample-students" class="btn btn-outline btn-sm" onclick="resetSampleStudents()">استعادة البيانات التجريبية</button>
+        <div class="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 font-semibold leading-relaxed">
+          <i class="fa-solid fa-triangle-exclamation"></i> <strong>تنبيه استيراد Excel:</strong> باستيراد ملف الطلاب تؤكد المدرسة أن البيانات صحيحة، وأنها مخولة بمعالجتها لغرض تنظيم الاستئذان. لا تستورد رقم هوية أو أي بيان لا تحتاجه الخدمة.
         </div>
       </div>
-
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" onclick="closeSettingsModal()">إلغاء</button>
-        <button type="button" class="btn btn-primary" onclick="saveSettings()">
+      <div class="bg-slate-100 px-5 py-3 flex justify-end gap-2 border-t border-slate-200">
+        <button type="button" onclick="closeSettingsModal()" class="px-4 py-2 bg-slate-300 hover:bg-slate-400 text-slate-800 rounded-xl font-bold text-xs">إلغاء</button>
+        <button type="button" onclick="saveSettings()" class="px-5 py-2 bg-blue-800 hover:bg-blue-900 text-white rounded-xl font-bold text-xs">
           <i class="fa-solid fa-floppy-disk"></i> حفظ الإعدادات
         </button>
       </div>
     </div>
   </div>
 
-  <!-- Dedicated Print Container -->
-  <div id="print-area" class="print-only"></div>
+  <!-- ================= LEGAL MODAL ================= -->
+  <div id="legal-modal" class="modal-backdrop no-print">
+    <div class="bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 id="legal-modal-title" class="font-bold text-sm">سياسة الخصوصية</h3>
+        <button type="button" onclick="closeLegalModal()" class="text-white/80 hover:text-white text-xl">&times;</button>
+      </div>
+      <div id="legal-modal-body" class="p-5 text-xs sm:text-sm text-slate-700 leading-relaxed max-h-[65vh] overflow-y-auto space-y-2"></div>
+      <div class="bg-slate-100 px-5 py-3 flex justify-end border-t border-slate-200">
+        <button type="button" onclick="closeLegalModal()" class="px-5 py-2 bg-blue-800 text-white rounded-xl font-bold text-xs">فهمت وإغلاق</button>
+      </div>
+    </div>
+  </div>
 
   <script>
-    const MINISTRY_LOGO = "https://imgg.io/images/2026/10/08/3a569384448cf40c2b220b57f6fb5653.png";
-    // Multi-provider CORS-free cloud storage (TextDB Key-Value + Ntfy Live Stream)
-    const TEXTDB_BASE = "https://textdb.dev/api/data";
-    const LIVE_BROKER_BASE = "https://ntfy.sh";
+    const STORAGE_KEY = 'schperm_clean_state_v1';
 
-    let currentSession = JSON.parse(localStorage.getItem('school_perm_session_v11')) || {
-      loggedIn: false,
-      role: 'deputy',
+    let state = {
       schoolCode: 'NAJRAN-101',
-      userName: '',
-      blobId: ''
-    };
-
-    let selectedLoginRole = 'deputy';
-    let isSyncingNow = false;
-    let liveSyncInterval = null;
-    let liveEventSource = null;
-    let lastLocalMutationAt = 0;
-
-    const DEFAULT_STUDENTS = [
-      { studentName: 'عبدالله محمد سعد القحطاني', academicId: '4470501', grade: 'الأول الثانوي', classSection: '1', guardianName: 'محمد سعد القحطاني', guardianPhone: '0501234567' },
-      { studentName: 'سعود فهد علي آل سالم', academicId: '4470502', grade: 'الأول الثانوي', classSection: '1', guardianName: 'فهد علي آل سالم', guardianPhone: '0552345678' },
-      { studentName: 'خالد ناصر حسين اليامي', academicId: '4470503', grade: 'الأول الثانوي', classSection: '2', guardianName: 'ناصر حسين اليامي', guardianPhone: '0503456789' },
-      { studentName: 'سلطان عبدالرحمن صالح الوادعي', academicId: '4470504', grade: 'الثاني الثانوي', classSection: '1', guardianName: 'عبدالرحمن صالح الوادعي', guardianPhone: '0564567890' },
-      { studentName: 'تركي سعيد مانع بالحارث', academicId: '4470505', grade: 'الثالث الثانوي', classSection: '1', guardianName: 'سعيد مانع بالحارث', guardianPhone: '0535678901' }
-    ];
-
-    let records = [];
-    let studentsDB = [...DEFAULT_STUDENTS];
-    let excelLinkInfo = null;
-    let settings = {
-      schoolCode: 'NAJRAN-101',
-      regionName: 'الإدارة العامة للتعليم بمنطقة نجران',
       schoolName: 'مدرسة المغيرة بن شعبة المتوسطة والثانوية',
-      principalName: 'أ. جمال عبدالله عسيري',
-      deputyName: 'أ. فهد العتيبي',
-      adminName: 'أ. تركي محمد بالحارث',
-      recoveryEmail: '',
+      deputyName: 'وكيل شؤون الطلاب',
+      adminName: 'تركي محمد بالحارث',
       deputyPin: '1111',
-      adminPin: '2222'
+      adminPin: '2222',
+      records: [
+        {
+          id: 'REQ-1001',
+          student: 'سعود محمد العتيبي',
+          grade: 'ثاني ثانوي / ب',
+          guardian: 'محمد العتيبي',
+          phone: '0551234567',
+          reason: 'موعد طبي / صحي',
+          status: 'pending',
+          createdAt: '09:15 ص',
+          approvedAt: '',
+          signature: '',
+          deputyName: 'وكيل شؤون الطلاب',
+          adminName: 'تركي محمد بالحارث'
+        }
+      ]
     };
 
-    function getStorageKeys(code) {
-      const safeCode = (code || 'NAJRAN-101').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-      const topic = `schperm_v11_${safeCode.toLowerCase()}`;
-      const kvKey = `schperm_kv_v11_${safeCode.toLowerCase()}_main`;
-      return {
-        local: `school_perm_state_${safeCode}`,
-        blobMap: `school_perm_blob_${safeCode}`,
-        topic,
-        kvUrl: `${TEXTDB_BASE}/${kvKey}`,
-        postUrl: `${LIVE_BROKER_BASE}/${topic}`,
-        pollUrl: `${LIVE_BROKER_BASE}/${topic}/json?poll=1&since=all`,
-        sseUrl: `${LIVE_BROKER_BASE}/${topic}/sse`
-      };
-    }
+    let currentRole = 'deputy';
+    let activeSigRecordId = null;
+    let isDrawing = false;
+    let hasDrawn = false;
 
-    function getSavedBlobId(code) {
-      const keys = getStorageKeys(code);
-      return currentSession.blobId || localStorage.getItem(keys.blobMap) || '';
-    }
-
-    function setSavedBlobId(code, blobId) {
-      if (!blobId) return;
-      const keys = getStorageKeys(code);
-      localStorage.setItem(keys.blobMap, blobId);
-      currentSession.blobId = blobId;
+    function loadState() {
       try {
-        localStorage.setItem('school_perm_session_v11', JSON.stringify(currentSession));
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) state = Object.assign(state, JSON.parse(saved));
       } catch (e) {}
     }
 
-    function normalizeDigits(str) {
-      if (!str) return '';
-      return String(str)
-        .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
-        .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
-        .trim();
-    }
-
-    async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
+    function saveState() {
       try {
-        const response = await fetch(url, { ...options, signal: controller.signal, cache: 'no-store' });
-        clearTimeout(timer);
-        return response;
-      } catch (err) {
-        clearTimeout(timer);
-        throw err;
-      }
-    }
-
-    function mergeRecordsSafely(baseList, incomingList) {
-      const map = new Map();
-      (baseList || []).forEach(r => {
-        if (r && r.id) map.set(r.id, r);
-      });
-      (incomingList || []).forEach(r => {
-        if (!r || !r.id) return;
-        const existing = map.get(r.id);
-        if (!existing) {
-          map.set(r.id, r);
-        } else {
-          const oldTs = existing.updatedAt || existing.createdAt || 0;
-          const newTs = r.updatedAt || r.createdAt || 0;
-          if (newTs >= oldTs) {
-            const preservedSig = r.guardianSig || existing.guardianSig || '';
-            map.set(r.id, { ...existing, ...r, guardianSig: preservedSig });
-          }
-        }
-      });
-      return Array.from(map.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-    }
-
-    function applyLoadedSchoolData(data, code) {
-      if (!data) return;
-      if (Array.isArray(data.records)) {
-        records = mergeRecordsSafely(records, data.records);
-      }
-      if (Array.isArray(data.studentsDB) && data.studentsDB.length > 0) {
-        studentsDB = data.studentsDB;
-      }
-      if (data.excelLinkInfo !== undefined) {
-        excelLinkInfo = data.excelLinkInfo;
-      }
-      if (data.settings) {
-        settings = { ...settings, ...data.settings };
-      }
-      if (code) {
-        settings.schoolCode = code.trim().toUpperCase();
-      }
-    }
-
-    function updateSyncPill(code, ok, labelOverride = '') {
-      const pill = document.getElementById('sync-status-pill');
-      if (!pill) return;
-      if (ok) {
-        pill.style.background = 'rgba(16, 185, 129, 0.25)';
-        pill.style.borderColor = 'rgba(52, 211, 153, 0.95)';
-        pill.style.color = '#a7f3d0';
-        pill.innerHTML = `<i class="fa-solid fa-wifi"></i> <span>${labelOverride || code + ' (متزامن سحابياً)'}</span>`;
-      } else {
-        pill.style.background = 'rgba(245, 158, 11, 0.25)';
-        pill.style.borderColor = 'rgba(251, 191, 36, 0.9)';
-        pill.style.color = '#fde68a';
-        pill.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> <span>${labelOverride || code + ' (محلي فقط)'}</span>`;
-      }
-    }
-
-    async function savePermanentCloudBlob(code, payloadObj) {
-      const keys = getStorageKeys(code);
-      try {
-        // TextDB accepts simple text/plain POST without CORS preflight and stores full JSON permanently by key
-        const res = await fetchWithTimeout(keys.kvUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-          body: JSON.stringify(payloadObj)
-        }, 5000);
-        if (res && res.ok) {
-          setSavedBlobId(code, keys.topic);
-          return keys.topic;
-        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {}
-      return '';
     }
 
-    async function loadPermanentCloudBlob(code) {
-      const keys = getStorageKeys(code);
-      try {
-        const res = await fetchWithTimeout(`${keys.kvUrl}?t=${Date.now()}`, {
-          method: 'GET'
-        }, 5000);
-        if (res && res.ok) {
-          const rawText = await res.text();
-          if (rawText && rawText.trim().startsWith('{')) {
-            return JSON.parse(rawText);
-          }
-        }
-      } catch (e) {}
-      return null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
     }
 
-    function processIncomingCloudMessage(rawMsg, stateAcc) {
-      if (!rawMsg) return false;
-      try {
-        const pkt = typeof rawMsg === 'string' ? JSON.parse(rawMsg) : rawMsg;
-        if (!pkt || !pkt.t) return false;
-
-        if (pkt.blobId && stateAcc.code) {
-          setSavedBlobId(stateAcc.code, pkt.blobId);
-        }
-
-        if (pkt.t === 'rec' && pkt.r && pkt.r.id) {
-          stateAcc.records.push(pkt.r);
-          return true;
-        }
-        if (pkt.t === 'sig' && pkt.id && pkt.sig) {
-          stateAcc.sigs[pkt.id] = pkt.sig;
-          return true;
-        }
-        if (pkt.t === 'meta' && (pkt.ts || 0) >= (stateAcc.metaTs || 0)) {
-          stateAcc.metaTs = pkt.ts || 0;
-          if (pkt.settings) stateAcc.settings = { ...stateAcc.settings, ...pkt.settings };
-          if (pkt.excelLinkInfo !== undefined) stateAcc.excelLinkInfo = pkt.excelLinkInfo;
-          if (pkt.clearedAt) stateAcc.clearedAt = Math.max(stateAcc.clearedAt || 0, pkt.clearedAt);
-          return true;
-        }
-        if (pkt.t === 'stu' && Array.isArray(pkt.list)) {
-          if ((pkt.batchTs || 0) > (stateAcc.stuTs || 0)) {
-            stateAcc.stuTs = pkt.batchTs || 0;
-            stateAcc.studentsMap = new Map();
-          }
-          if ((pkt.batchTs || 0) >= (stateAcc.stuTs || 0)) {
-            pkt.list.forEach(s => {
-              if (s && s.studentName) {
-                stateAcc.studentsMap.set(`${s.academicId}_${s.studentName}`, s);
-              }
-            });
-          }
-          return true;
-        }
-      } catch (e) {}
-      return false;
-    }
-
-    async function publishPacketToBroker(postUrl, packetObj) {
-      try {
-        const res = await fetchWithTimeout(postUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-          body: JSON.stringify(packetObj)
-        }, 4000);
-        return res && res.ok;
-      } catch (e) {
-        return false;
-      }
-    }
-
-    async function manualForceSync(silent = false) {
-      if (silent && Date.now() - lastLocalMutationAt < 4000) return;
-      const code = currentSession.schoolCode || settings.schoolCode || 'NAJRAN-101';
-      const pill = document.getElementById('sync-status-pill');
-      if (!silent && pill) {
-        pill.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>جاري المزامنة...</span>`;
-      }
-
-      const prevCount = records.length;
-      const prevApproved = records.filter(r => r.status === 'approved').length;
-
-      if (!silent) {
-        await saveAllSchoolState(null, {}, true);
-      }
-
-      const res = await fetchSchoolStateFromCloud(code, silent);
-      if (res && res.data) {
-        applyLoadedSchoolData(res.data, code);
-        refreshAllViews();
-        const newApproved = records.filter(r => r.status === 'approved').length;
-        if (silent && (records.length > prevCount || newApproved > prevApproved)) {
-          playNotificationBeep();
-          showToast('تم استلام تحديث جديد تلقائياً!');
-        } else if (!silent) {
-          showToast(res.source === 'cloud'
-            ? `تمت المزامنة السحابية بنجاح (${records.length} سجل | ${studentsDB.length} طالب)`
-            : `تم تحميل البيانات المحفوظة (${records.length} سجل)`);
-        }
-      } else if (!silent) {
-        refreshAllViews();
-        showToast(`تم تحديث البيانات (${records.length} سجل)`);
-      }
-
-      updateSyncPill(code, res && res.source === 'cloud');
-    }
-
-    function startLiveAutoSync() {
-      if (liveSyncInterval) clearInterval(liveSyncInterval);
-      if (liveEventSource) {
-        try { liveEventSource.close(); } catch (e) {}
-        liveEventSource = null;
-      }
-
-      const code = currentSession.schoolCode || settings.schoolCode || 'NAJRAN-101';
-      const keys = getStorageKeys(code);
-
-      try {
-        liveEventSource = new EventSource(keys.sseUrl);
-        liveEventSource.onmessage = (ev) => {
-          if (!ev || !ev.data) return;
-          try {
-            const wrapper = JSON.parse(ev.data);
-            if (wrapper && wrapper.event === 'message' && wrapper.message) {
-              const acc = { code, records: [], sigs: {}, settings: { ...settings }, studentsMap: new Map(), stuTs: 0, metaTs: 0, clearedAt: 0 };
-              if (processIncomingCloudMessage(wrapper.message, acc)) {
-                if (acc.clearedAt > 0) {
-                  records = records.filter(r => (r.createdAt || 0) > acc.clearedAt);
-                }
-                if (acc.records.length > 0) {
-                  const prevCount = records.length;
-                  const prevApp = records.filter(r => r.status === 'approved').length;
-                  records = mergeRecordsSafely(records, acc.records);
-                  const newApp = records.filter(r => r.status === 'approved').length;
-                  if (records.length > prevCount || newApp > prevApp) {
-                    playNotificationBeep();
-                    showToast('تم تحديث الطلبات لحظياً!');
-                  }
-                }
-                Object.keys(acc.sigs).forEach(rid => {
-                  const target = records.find(r => r.id === rid);
-                  if (target) target.guardianSig = acc.sigs[rid];
-                });
-                if (acc.metaTs > 0) {
-                  settings = { ...settings, ...acc.settings };
-                  if (acc.excelLinkInfo !== undefined) excelLinkInfo = acc.excelLinkInfo;
-                }
-                if (acc.studentsMap.size > 0) {
-                  studentsDB = Array.from(acc.studentsMap.values());
-                }
-                try {
-                  localStorage.setItem(keys.local, JSON.stringify({ records, studentsDB, excelLinkInfo, settings, updatedAt: Date.now() }));
-                } catch (e) {}
-                refreshAllViews();
-                updateSyncPill(code, true);
-              }
-            }
-          } catch (e) {}
-        };
-      } catch (e) {}
-
-      liveSyncInterval = setInterval(() => {
-        if (currentSession.loggedIn && !isSyncingNow && document.visibilityState === 'visible') {
-          manualForceSync(true);
-        }
-      }, 4500);
-    }
-
-    async function fetchSchoolStateFromCloud(code, silent = false) {
-      const keys = getStorageKeys(code);
-      let localData = null;
-      try {
-        const localRaw = localStorage.getItem(keys.local);
-        if (localRaw) localData = JSON.parse(localRaw);
-      } catch (e) {}
-
-      let mergedRecords = (localData && Array.isArray(localData.records)) ? [...localData.records] : [];
-      let mergedStudents = (localData && Array.isArray(localData.studentsDB) && localData.studentsDB.length > 0) ? [...localData.studentsDB] : [...DEFAULT_STUDENTS];
-      let mergedSettings = { ...settings, ...(localData ? localData.settings : {}) };
-      let mergedExcel = localData ? localData.excelLinkInfo : null;
-      let cloudHit = false;
-
-      // 1. Fetch permanent full database from CORS-free TextDB store
-      const permBlob = await loadPermanentCloudBlob(code);
-      if (permBlob) {
-        cloudHit = true;
-        if (Array.isArray(permBlob.records)) {
-          mergedRecords = mergeRecordsSafely(mergedRecords, permBlob.records);
-        }
-        if (Array.isArray(permBlob.studentsDB) && permBlob.studentsDB.length > 0) {
-          mergedStudents = permBlob.studentsDB;
-        }
-        if (permBlob.settings) {
-          mergedSettings = { ...mergedSettings, ...permBlob.settings };
-        }
-        if (permBlob.excelLinkInfo !== undefined) {
-          mergedExcel = permBlob.excelLinkInfo;
-        }
-      }
-
-      // 2. Also fetch recent live stream deltas from ntfy broker
-      try {
-        const res = await fetchWithTimeout(`${keys.pollUrl}&t=${Date.now()}`, { method: 'GET' }, 4000);
-        if (res && res.ok) {
-          cloudHit = true;
-          const text = await res.text();
-          const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
-          const acc = {
-            code,
-            records: [],
-            sigs: {},
-            settings: { ...mergedSettings },
-            excelLinkInfo: mergedExcel,
-            studentsMap: new Map(),
-            stuTs: 0,
-            metaTs: 0,
-            clearedAt: 0
-          };
-
-          for (const line of lines) {
-            try {
-              const wrapper = JSON.parse(line);
-              if (wrapper && wrapper.event === 'message' && wrapper.message) {
-                processIncomingCloudMessage(wrapper.message, acc);
-              }
-            } catch (e) {}
-          }
-
-          if (acc.clearedAt > 0) {
-            mergedRecords = mergedRecords.filter(r => (r.createdAt || 0) > acc.clearedAt);
-            acc.records = acc.records.filter(r => (r.createdAt || 0) > acc.clearedAt);
-          }
-
-          mergedRecords = mergeRecordsSafely(mergedRecords, acc.records);
-          Object.keys(acc.sigs).forEach(rid => {
-            const target = mergedRecords.find(r => r.id === rid);
-            if (target) target.guardianSig = acc.sigs[rid];
-          });
-
-          if (acc.studentsMap.size > 0) {
-            mergedStudents = Array.from(acc.studentsMap.values());
-          }
-          if (acc.metaTs > 0) {
-            mergedSettings = { ...mergedSettings, ...acc.settings };
-            mergedExcel = acc.excelLinkInfo;
-          }
-        }
-      } catch (e) {}
-
-      if (cloudHit) {
-        const combined = {
-          records: mergedRecords,
-          studentsDB: mergedStudents,
-          excelLinkInfo: mergedExcel,
-          settings: mergedSettings,
-          updatedAt: Date.now()
-        };
-        try {
-          localStorage.setItem(keys.local, JSON.stringify(combined));
-        } catch (e) {}
-        return { data: combined, source: 'cloud' };
-      }
-
-      if (localData) {
-        return { data: localData, source: 'local' };
-      }
-      return { data: null, source: 'none' };
-    }
-
-    async function saveAllSchoolState(changedRecord = null, extraMeta = {}, silentPill = false) {
-      lastLocalMutationAt = Date.now();
-      if (isSyncingNow && !changedRecord) return;
-      isSyncingNow = true;
-
-      const code = currentSession.schoolCode || settings.schoolCode || 'NAJRAN-101';
-      const keys = getStorageKeys(code);
-      const pill = document.getElementById('sync-status-pill');
-      const nowTs = Date.now();
-
-      const fullPayload = {
-        records,
-        studentsDB,
-        excelLinkInfo,
-        settings,
-        updatedAt: nowTs
-      };
-
-      try {
-        localStorage.setItem(keys.local, JSON.stringify(fullPayload));
-      } catch (e) {}
-
-      refreshAllViews();
-      if (pill && !silentPill) {
-        pill.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>مزامنة...</span>`;
-      }
-
-      let anyOk = false;
-      try {
-        // Save full state to permanent JSON Blob
-        const activeBlobId = await savePermanentCloudBlob(code, fullPayload);
-        if (activeBlobId) anyOk = true;
-
-        if (changedRecord && changedRecord.id) {
-          const lightRec = { ...changedRecord, guardianSig: '' };
-          const tasks = [publishPacketToBroker(keys.postUrl, { t: 'rec', blobId: activeBlobId, r: lightRec })];
-          if (changedRecord.guardianSig) {
-            tasks.push(publishPacketToBroker(keys.postUrl, { t: 'sig', id: changedRecord.id, sig: changedRecord.guardianSig }));
-          }
-          const results = await Promise.all(tasks);
-          if (results.some(Boolean)) anyOk = true;
-        } else {
-          const metaPacket = {
-            t: 'meta',
-            ts: nowTs,
-            blobId: activeBlobId,
-            settings,
-            excelLinkInfo,
-            clearedAt: extraMeta.clearedAt || 0
-          };
-          const okMeta = await publishPacketToBroker(keys.postUrl, metaPacket);
-          if (okMeta) anyOk = true;
-
-          // Also publish recent 10 records individually as fallback if blob is blocked
-          if (!extraMeta.clearedAt) {
-            for (const rec of records.slice(0, 10)) {
-              const lightRec = { ...rec, guardianSig: '' };
-              const ok = await publishPacketToBroker(keys.postUrl, { t: 'rec', blobId: activeBlobId, r: lightRec });
-              if (ok) anyOk = true;
-            }
-          }
-        }
-
-        if (!silentPill) {
-          updateSyncPill(code, anyOk);
-        }
-      } catch (e) {
-        if (!silentPill) {
-          updateSyncPill(code, false);
-        }
-      } finally {
-        isSyncingNow = false;
-        refreshAllViews();
-      }
-    }
-
-    function checkUrlQuickLink() {
-      const params = new URLSearchParams(window.location.search);
-      const codeParam = params.get('school') || params.get('s');
-      const roleParam = params.get('role') || params.get('r');
-      const blobParam = params.get('b');
-      const dPin = params.get('dp');
-      const aPin = params.get('ap');
-
-      if (codeParam) {
-        const cleanCode = codeParam.trim().toUpperCase();
-        const codeField = document.getElementById('login-school-code');
-        if (codeField) codeField.value = cleanCode;
-        settings.schoolCode = cleanCode;
-        currentSession.schoolCode = cleanCode;
-        if (blobParam) setSavedBlobId(cleanCode, blobParam);
-        if (dPin) settings.deputyPin = normalizeDigits(dPin);
-        if (aPin) settings.adminPin = normalizeDigits(aPin);
-
-        if (roleParam === 'admin' || roleParam === 'deputy') {
-          selectLoginRole(roleParam);
-        }
-      }
-    }
-
-    function buildShortMobileUrl() {
-      const code = (currentSession.schoolCode || settings.schoolCode || 'NAJRAN-101').trim().toUpperCase();
-      const blobId = getSavedBlobId(code);
-      let baseUrl = window.location.href.split('?')[0].split('#')[0];
-      if (!baseUrl || baseUrl === 'about:srcdoc' || baseUrl.startsWith('blob:')) {
-        baseUrl = (document.referrer && document.referrer.startsWith('http')) ? document.referrer.split('?')[0].split('#')[0] : window.location.origin;
-      }
-      const bQuery = blobId ? `&b=${encodeURIComponent(blobId)}` : '';
-      return `${baseUrl}?s=${encodeURIComponent(code)}&r=admin&dp=${encodeURIComponent(settings.deputyPin)}&ap=${encodeURIComponent(settings.adminPin)}${bQuery}`;
-    }
-
-    async function copyMobileQuickLink() {
-      await saveAllSchoolState();
-      const shortUrl = buildShortMobileUrl();
-      const box = document.getElementById('mobile-link-display-box');
-      const field = document.getElementById('mobile-quick-url-field');
-      if (box && field) {
-        box.style.display = 'block';
-        field.value = shortUrl;
-        field.focus();
-        field.select();
-        field.setSelectionRange(0, shortUrl.length);
-      }
-
-      let copied = false;
-      try {
-        copied = document.execCommand('copy');
-      } catch (e) {}
-
-      showToast(copied ? 'تم نسخ الرابط القصير المزامَن بنجاح!' : 'تم تجهيز الرابط القصير في المربع الأزرق أعلاه.');
-    }
-
-    async function shareMobileWhatsAppLink() {
-      await saveAllSchoolState();
-      const shortUrl = buildShortMobileUrl();
-      const msg = encodeURIComponent(`رابط نظام استئذان الطلاب (${settings.schoolName})\nرمز المدرسة: ${settings.schoolCode}\n${shortUrl}`);
-      window.open(`https://wa.me/?text=${msg}`, '_blank');
-    }
-
-    function exportBackupJson() {
-      const dataStr = JSON.stringify({ records, studentsDB, excelLinkInfo, settings }, null, 2);
-      const blob = new Blob([dataStr], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `نسخة_نظام_الاستئذان_${settings.schoolCode}_${new Date().toISOString().split('T')[0]}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
-    function importBackupJson(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function(evt) {
-        try {
-          const parsed = JSON.parse(evt.target.result);
-          applyLoadedSchoolData(parsed, currentSession.schoolCode || settings.schoolCode);
-          updateExcelLinkUI();
-          saveAllSchoolState();
-          showToast('تم استيراد النسخة الاحتياطية ومزامنتها بنجاح!');
-        } catch (err) {
-          showToast('ملف النسخة الاحتياطية غير صالح.');
-        }
-      };
-      reader.readAsText(file);
-    }
-
-    /* =========================================================
-       LOGIN, PERMISSIONS & EMAIL PIN RECOVERY
-       ========================================================= */
     function selectLoginRole(role) {
-      selectedLoginRole = role;
-      document.getElementById('choice-deputy').classList.toggle('active', role === 'deputy');
-      document.getElementById('choice-admin').classList.toggle('active', role === 'admin');
+      document.getElementById('login-role').value = role;
+      const dBtn = document.getElementById('role-btn-deputy');
+      const aBtn = document.getElementById('role-btn-admin');
+      if (role === 'deputy') {
+        dBtn.className = 'py-2.5 px-3 rounded-xl text-xs font-bold border-2 border-blue-700 bg-blue-50 text-blue-900 flex items-center justify-center gap-2 transition';
+        aBtn.className = 'py-2.5 px-3 rounded-xl text-xs font-bold border-2 border-slate-200 bg-white text-slate-600 flex items-center justify-center gap-2 transition';
+      } else {
+        aBtn.className = 'py-2.5 px-3 rounded-xl text-xs font-bold border-2 border-emerald-700 bg-emerald-50 text-emerald-900 flex items-center justify-center gap-2 transition';
+        dBtn.className = 'py-2.5 px-3 rounded-xl text-xs font-bold border-2 border-slate-200 bg-white text-slate-600 flex items-center justify-center gap-2 transition';
+      }
     }
 
-    async function handleLogin(e) {
+    function handleLogin(e) {
       e.preventDefault();
-      const codeInput = document.getElementById('login-school-code').value.trim().toUpperCase();
-      const userNameInput = document.getElementById('login-user-name').value.trim();
-      const pinInput = normalizeDigits(document.getElementById('login-pin').value.trim());
-      const btn = document.getElementById('login-submit-btn');
+      if (!document.getElementById('login-terms-agree').checked) {
+        showToast('يرجى الموافقة على شروط الاستخدام وسياسة الخصوصية أولاً');
+        return;
+      }
+      const code = document.getElementById('login-code').value.trim().toUpperCase() || 'NAJRAN-101';
+      const role = document.getElementById('login-role').value;
+      const pin = document.getElementById('login-pin').value.trim();
 
-      if (!codeInput || !pinInput) {
-        showToast('يرجى إدخال رمز المدرسة والرمز السري للدخول');
+      if (role === 'deputy' && pin !== state.deputyPin) {
+        showToast('الرمز السري للوكيل غير صحيح (الافتراضي: 1111)');
+        return;
+      }
+      if (role === 'admin' && pin !== state.adminPin) {
+        showToast('الرمز السري للموظف الإداري غير صحيح (الافتراضي: 2222)');
         return;
       }
 
-      btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري جلب بيانات المدرسة...';
+      state.schoolCode = code;
+      currentRole = role;
+      saveState();
 
-      try {
-        const cloudRes = await fetchSchoolStateFromCloud(codeInput, false);
-        if (cloudRes && cloudRes.data) {
-          applyLoadedSchoolData(cloudRes.data, codeInput);
-        } else {
-          settings.schoolCode = codeInput;
-        }
-      } catch (err) {
-        settings.schoolCode = codeInput;
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> تسجيل الدخول للنظام';
-      }
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-screen').classList.remove('hidden');
+      document.getElementById('app-screen').classList.add('flex');
 
-      const expectedPin = normalizeDigits(selectedLoginRole === 'deputy' ? settings.deputyPin : settings.adminPin);
-      if (pinInput !== expectedPin) {
-        showToast('الرمز السري (PIN) غير صحيح! تأكد من اختيار الحساب الصحيح أو استعد الرمز عبر البريد.');
-        return;
-      }
+      document.getElementById('nav-school-name').textContent = state.schoolName;
+      document.getElementById('sync-code-label').textContent = state.schoolCode;
+      document.getElementById('nav-role-badge').textContent = role === 'deputy' ? 'وكيل شؤون الطلاب' : 'الموظف الإداري (البوابة)';
 
-      const resolvedUserName = userNameInput || (selectedLoginRole === 'deputy' ? settings.deputyName : settings.adminName);
-      currentSession = {
-        loggedIn: true,
-        role: selectedLoginRole,
-        schoolCode: codeInput,
-        userName: resolvedUserName,
-        blobId: getSavedBlobId(codeInput)
-      };
-      localStorage.setItem('school_perm_session_v11', JSON.stringify(currentSession));
+      document.getElementById('btn-settings').classList.toggle('hidden', role !== 'deputy');
+      document.getElementById('tab-deputy').classList.toggle('hidden', role !== 'deputy');
+
+      switchTab(role === 'deputy' ? 'deputy' : 'admin');
+      renderAll();
+    }
+
+    function logout() {
+      document.getElementById('app-screen').classList.add('hidden');
+      document.getElementById('app-screen').classList.remove('flex');
+      document.getElementById('login-screen').classList.remove('hidden');
       document.getElementById('login-pin').value = '';
-      applyRolePermissions();
-      saveAllSchoolState();
-      startLiveAutoSync();
-      showToast(`مرحباً بك (${resolvedUserName}) في نظام مدرسة ${settings.schoolName}`);
     }
 
-    function applyRolePermissions() {
-      const overlay = document.getElementById('login-overlay');
-      if (!currentSession.loggedIn) {
-        overlay.classList.remove('hidden');
-        return;
-      }
-      overlay.classList.add('hidden');
+    function switchTab(tab) {
+      document.getElementById('view-deputy').classList.toggle('hidden', tab !== 'deputy');
+      document.getElementById('view-admin').classList.toggle('hidden', tab !== 'admin');
 
-      const isDeputy = currentSession.role === 'deputy';
-      const navDeputy = document.getElementById('nav-tab-deputy');
-      const navAdmin = document.getElementById('nav-tab-admin');
-      const navReports = document.getElementById('nav-tab-reports');
-      const navSettings = document.getElementById('nav-settings-btn');
-
-      if (isDeputy) {
-        navDeputy.classList.remove('hidden-role');
-        navAdmin.classList.remove('hidden-role');
-        navReports.classList.remove('hidden-role');
-        navSettings.style.display = 'inline-flex';
-        switchTab('deputy');
+      const dTab = document.getElementById('tab-deputy');
+      const aTab = document.getElementById('tab-admin');
+      if (tab === 'deputy') {
+        dTab.className = 'px-4 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white whitespace-nowrap flex items-center gap-1.5';
+        aTab.className = 'px-4 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-700 whitespace-nowrap flex items-center gap-1.5';
       } else {
-        navDeputy.classList.add('hidden-role');
-        navAdmin.classList.remove('hidden-role');
-        navReports.classList.remove('hidden-role');
-        navSettings.style.display = 'none';
-        switchTab('admin');
+        aTab.className = 'px-4 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white whitespace-nowrap flex items-center gap-1.5';
+        dTab.className = 'px-4 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-700 whitespace-nowrap flex items-center gap-1.5';
       }
-
-      refreshAllViews();
+      renderAll();
     }
 
-    function logoutUser() {
-      if (liveSyncInterval) clearInterval(liveSyncInterval);
-      if (liveEventSource) {
-        try { liveEventSource.close(); } catch (e) {}
-        liveEventSource = null;
-      }
-      currentSession.loggedIn = false;
-      localStorage.setItem('school_perm_session_v11', JSON.stringify(currentSession));
-      document.getElementById('login-overlay').classList.remove('hidden');
-      showToast('تم تسجيل الخروج بنجاح');
+    function createRequest(e) {
+      e.preventDefault();
+      const now = new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
+      const req = {
+        id: 'REQ-' + Math.floor(1000 + Math.random() * 9000),
+        student: document.getElementById('req-student').value.trim(),
+        grade: document.getElementById('req-grade').value.trim(),
+        guardian: document.getElementById('req-guardian').value.trim(),
+        phone: document.getElementById('req-phone').value.trim(),
+        reason: document.getElementById('req-reason').value,
+        status: 'pending',
+        createdAt: now,
+        approvedAt: '',
+        signature: '',
+        deputyName: state.deputyName,
+        adminName: state.adminName
+      };
+      state.records.unshift(req);
+      saveState();
+      document.getElementById('request-form').reset();
+      renderAll();
+      showToast('تم إرسال الطلب إلى شاشة الموظف الإداري بنجاح');
     }
 
-    function toggleRecoveryBox() {
-      document.getElementById('recovery-box').classList.toggle('open');
-    }
+    function renderAll() {
+      const pending = state.records.filter(r => r.status === 'pending');
+      const done = state.records.filter(r => r.status !== 'pending');
 
-    async function recoverPinsByEmail() {
-      const codeInput = document.getElementById('login-school-code').value.trim().toUpperCase() || 'NAJRAN-101';
-      const emailInput = document.getElementById('recovery-email-input').value.trim().toLowerCase();
-      const resultEl = document.getElementById('recovery-result');
-      const btn = document.getElementById('btn-recover-email');
+      document.getElementById('pending-badge').textContent = pending.length;
+      document.getElementById('stat-pending').textContent = pending.length;
+      document.getElementById('stat-approved').textContent = done.filter(r => r.status === 'approved').length;
 
-      if (!emailInput || !emailInput.includes('@')) {
-        resultEl.innerHTML = '<span style="color:#b91c1c;">يرجى إدخال بريد إلكتروني صحيح أولاً.</span>';
-        return;
-      }
-
-      btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري التحقق والإرسال...';
-
-      try {
-        const cloudRes = await fetchSchoolStateFromCloud(codeInput, false);
-        if (cloudRes && cloudRes.data) {
-          applyLoadedSchoolData(cloudRes.data, codeInput);
-        }
-      } catch (e) {}
-
-      const savedEmail = (settings.recoveryEmail || '').trim().toLowerCase();
-      if (!savedEmail || savedEmail !== emailInput) {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> إرسال الرموز السرية مباشرة إلى صندوق الوارد';
-        resultEl.innerHTML = '<span style="color:#b91c1c;">البريد المدخل غير مطابق للبريد المسجل في إعدادات هذه المدرسة!</span>';
-        return;
-      }
-
-      const sent = await dispatchPinsViaFormSubmit(savedEmail);
-      btn.disabled = false;
-      btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> إرسال الرموز السرية مباشرة إلى صندوق الوارد';
-
-      if (sent) {
-        resultEl.innerHTML = `<span style="color:#15803d;"><i class="fa-solid fa-circle-check"></i> تم إرسال الرموز السرية مباشرة إلى صندوق الوارد (${savedEmail}) ونسخها في الحافظة.</span>`;
+      // Deputy list
+      const deputyEl = document.getElementById('deputy-list');
+      if (state.records.length === 0) {
+        deputyEl.innerHTML = '<div class="text-center py-6 text-slate-400 text-sm">لا توجد طلبات مسجلة حتى الآن.</div>';
       } else {
-        resultEl.innerHTML = `<span style="color:#1e3a8a;">تعذر الإرسال التلقائي، تم نسخ بيانات الدخول في الحافظة لإلصقها في بريدك.</span>`;
+        deputyEl.innerHTML = state.records.map(r => `
+          <div class="border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-black text-sm text-slate-900">${r.student}</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${r.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                  ${r.status === 'approved' ? 'تم الخروج ✓' : 'بانتظار البوابة'}
+                </span>
+              </div>
+              <div class="text-xs text-slate-600 mt-1">${r.grade} • المستلم: ${r.guardian} (${r.phone}) • السبب: ${r.reason}</div>
+            </div>
+            <div class="flex gap-2">
+              ${r.status === 'approved' ? `<button onclick="openPermitModal('${r.id}')" class="px-3 py-1.5 bg-blue-800 text-white rounded-lg text-xs font-bold"><i class="fa-solid fa-print"></i> التصريح</button>` : ''}
+            </div>
+          </div>
+        `).join('');
       }
-    }
 
-    async function dispatchPinsViaFormSubmit(targetEmail) {
-      const summaryText = `بيانات الدخول لنظام استئذان الطلاب\nالمدرسة: ${settings.schoolName}\nرمز المدرسة: ${settings.schoolCode}\nاسم الوكيل: ${settings.deputyName} | رمز الوكيل (PIN): ${settings.deputyPin}\nاسم الإداري: ${settings.adminName} | رمز الإداري (PIN): ${settings.adminPin}`;
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = summaryText;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-      } catch (e) {}
-
-      try {
-        const res = await fetchWithTimeout(`https://formsubmit.co/ajax/${encodeURIComponent(targetEmail)}`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-          },
-          body: JSON.stringify({
-            _subject: `استعادة رموز الدخول - نظام استئذان الطلاب (${settings.schoolName})`,
-            _template: 'table',
-            _captcha: 'false',
-            المدرسة: settings.schoolName,
-            رمز_المدرسة: settings.schoolCode,
-            الوكيل_المعتمد: settings.deputyName,
-            رمز_دخول_الوكيل_PIN: settings.deputyPin,
-            الموظف_الإداري: settings.adminName,
-            رمز_دخول_الإداري_PIN: settings.adminPin
-          })
-        }, 6000);
-        return res && res.ok;
-      } catch (e) {
-        return false;
-      }
-    }
-
-    async function sendPinsToEmailClient() {
-      const email = document.getElementById('setting-recovery-email').value.trim();
-      const btn = document.getElementById('btn-send-pins-email');
-      if (!email || !email.includes('@')) {
-        showToast('يرجى كتابة بريدك الإلكتروني في الخانة أعلاه أولاً');
-        return;
-      }
-      settings.recoveryEmail = email;
-      btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري الإرسال لصندوق الوارد...';
-      const ok = await dispatchPinsViaFormSubmit(email);
-      btn.disabled = false;
-      btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> إرسال الرموز السرية إلى بريدي';
-      if (ok) {
-        showToast(`تم إرسال الرموز السرية مباشرة إلى صندوق الوارد (${email}) بنجاح!`);
+      // Admin pending
+      const pendingEl = document.getElementById('admin-pending-list');
+      if (pending.length === 0) {
+        pendingEl.innerHTML = '<div class="bg-white border border-slate-200 rounded-xl p-6 text-center text-slate-400 text-sm font-semibold">لا توجد طلبات معلقة بانتظار البوابة حالياً.</div>';
       } else {
-        showToast('تم نسخ الرموز السرية في الحافظة (تأكد من الاتصال بالإنترنت للإرسال المباشر).');
+        pendingEl.innerHTML = pending.map(r => `
+          <div class="bg-white border-r-4 border-amber-500 rounded-xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="font-black text-sm text-slate-900">${r.student} <span class="text-xs font-semibold text-slate-500">(${r.grade})</span></div>
+              <div class="text-xs text-slate-600 mt-1">ولي الأمر المستلم: <strong>${r.guardian}</strong> | جوال: ${r.phone} | السبب: ${r.reason} | الوقت: ${r.createdAt}</div>
+            </div>
+            <button onclick="openSigModal('${r.id}')" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold shadow flex items-center gap-1.5">
+              <i class="fa-solid fa-signature"></i> توقيع ولي الأمر والسماح بالخروج
+            </button>
+          </div>
+        `).join('');
+      }
+
+      // Admin done
+      const doneEl = document.getElementById('admin-done-list');
+      if (done.length === 0) {
+        doneEl.innerHTML = '<div class="bg-white border border-slate-200 rounded-xl p-6 text-center text-slate-400 text-sm font-semibold">لا توجد طلبات معالجة بعد.</div>';
+      } else {
+        doneEl.innerHTML = done.map(r => `
+          <div class="bg-white border-r-4 border-emerald-600 rounded-xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-black text-sm text-slate-900">${r.student}</span>
+                <span class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">معتمد ✓ (${r.approvedAt})</span>
+              </div>
+              <div class="text-xs text-slate-600 mt-1">${r.grade} • المستلم: ${r.guardian} • السبب: ${r.reason}</div>
+            </div>
+            <button onclick="openPermitModal('${r.id}')" class="px-3.5 py-1.5 bg-blue-800 hover:bg-blue-900 text-white rounded-lg text-xs font-bold flex items-center gap-1.5">
+              <i class="fa-solid fa-print"></i> عرض وطباعة التصريح
+            </button>
+          </div>
+        `).join('');
       }
     }
 
-    /* =========================================================
-       NAVIGATION, CLOCK & CASCADE FILTERING
-       ========================================================= */
-    function switchTab(tabId) {
-      if (currentSession.role === 'admin' && tabId === 'deputy') {
-        showToast('عذراً، صلاحية تسجيل الطلبات متاحة لحساب الوكيل فقط');
-        return;
-      }
-      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
-      document.querySelectorAll('.role-btn').forEach(el => el.classList.remove('active'));
-      const targetTab = document.getElementById(`tab-${tabId}`);
-      const targetBtn = document.querySelector(`.role-btn[data-tab="${tabId}"]`);
-      if (targetTab) targetTab.classList.add('active');
-      if (targetBtn) targetBtn.classList.add('active');
-      refreshAllViews();
-    }
-
-    function updateLiveClock() {
-      const now = new Date();
-      const el = document.getElementById('live-clock');
-      if (el) {
-        el.textContent = now.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      }
-    }
-    setInterval(updateLiveClock, 1000);
-    updateLiveClock();
-
-    function populateGradeDropdown() {
-      const gradeSelect = document.getElementById('grade');
-      const currentVal = gradeSelect.value;
-      const grades = [...new Set(studentsDB.map(s => s.grade).filter(Boolean))];
-      gradeSelect.innerHTML = '<option value="">اختر الصف...</option>' +
-        grades.map(g => `<option value="${g}">${g}</option>`).join('');
-      if (grades.includes(currentVal)) gradeSelect.value = currentVal;
-    }
-
-    function onGradeChange() {
-      const selectedGrade = document.getElementById('grade').value;
-      const classSelect = document.getElementById('classSection');
-      const studentSelect = document.getElementById('studentSelect');
-
-      if (!selectedGrade) {
-        classSelect.innerHTML = '<option value="">اختر الفصل...</option>';
-        studentSelect.innerHTML = '<option value="">-- اختر الصف والفصل أولاً لعرض الطلاب --</option>';
-        return;
-      }
-
-      const sections = [...new Set(
-        studentsDB.filter(s => s.grade === selectedGrade).map(s => s.classSection).filter(Boolean)
-      )];
-
-      classSelect.innerHTML = '<option value="">اختر الفصل...</option>' +
-        sections.map(sec => `<option value="${sec}">${sec}</option>`).join('');
-      studentSelect.innerHTML = '<option value="">-- اختر الفصل أولاً --</option>';
-    }
-
-    function onClassChange() {
-      const selectedGrade = document.getElementById('grade').value;
-      const selectedClass = document.getElementById('classSection').value;
-      const studentSelect = document.getElementById('studentSelect');
-
-      if (!selectedGrade || !selectedClass) {
-        studentSelect.innerHTML = '<option value="">-- اختر الصف والفصل أولاً --</option>';
-        return;
-      }
-
-      const filtered = studentsDB.filter(s => s.grade === selectedGrade && s.classSection === selectedClass);
-      studentSelect.innerHTML = `<option value="">-- اختر الطالب (${filtered.length} طالب) --</option>` +
-        filtered.map(s => `<option value="${s.academicId}">${s.studentName} (${s.academicId})</option>`).join('');
-    }
-
-    function onStudentSelected() {
-      const academicId = document.getElementById('studentSelect').value;
-      if (!academicId) return;
-      const student = studentsDB.find(s => String(s.academicId) === String(academicId));
-      if (student) {
-        document.getElementById('studentName').value = student.studentName || '';
-        document.getElementById('academicId').value = student.academicId || '';
-        document.getElementById('guardianName').value = student.guardianName || '';
-        document.getElementById('guardianPhone').value = student.guardianPhone || '';
-      }
-    }
-
-    /* =========================================================
-       GUARDIAN ELECTRONIC SIGNATURE PAD (ROYAL BLUE INK)
-       ========================================================= */
-    const sigState = {
-      guardian: { canvas: null, ctx: null, drawing: false, hasStrokes: false }
-    };
-
-    function setupSignatureCanvas(key, canvasId, placeholderId) {
-      const canvas = document.getElementById(canvasId);
-      if (!canvas) return;
+    // ===== Signature Canvas =====
+    function initCanvas() {
+      const canvas = document.getElementById('guardian-canvas');
       const rect = canvas.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      canvas.width = (rect.width || 440) * dpr;
-      canvas.height = (rect.height || 110) * dpr;
-
+      canvas.width = rect.width || 360;
+      canvas.height = 170;
       const ctx = canvas.getContext('2d');
-      ctx.scale(dpr, dpr);
-      ctx.strokeStyle = '#1d4ed8';
-      ctx.lineWidth = 2.6;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = '#1e3a8a';
+      ctx.lineWidth = 3;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-
-      sigState[key] = { canvas, ctx, drawing: false, hasStrokes: false, placeholderId };
+      hasDrawn = false;
 
       const getPos = (e) => {
         const r = canvas.getBoundingClientRect();
@@ -2601,557 +616,106 @@
         return { x: clientX - r.left, y: clientY - r.top };
       };
 
-      const startDraw = (e) => {
-        e.preventDefault();
-        sigState[key].drawing = true;
-        sigState[key].hasStrokes = true;
-        const ph = document.getElementById(placeholderId);
-        if (ph) ph.style.display = 'none';
-        const pos = getPos(e);
+      canvas.onpointerdown = (e) => {
+        isDrawing = true;
+        const p = getPos(e);
         ctx.beginPath();
-        ctx.moveTo(pos.x, pos.y);
+        ctx.moveTo(p.x, p.y);
       };
-
-      const moveDraw = (e) => {
-        if (!sigState[key].drawing) return;
-        e.preventDefault();
-        const pos = getPos(e);
-        ctx.lineTo(pos.x, pos.y);
+      canvas.onpointermove = (e) => {
+        if (!isDrawing) return;
+        const p = getPos(e);
+        ctx.lineTo(p.x, p.y);
         ctx.stroke();
+        hasDrawn = true;
       };
-
-      const endDraw = () => {
-        sigState[key].drawing = false;
-      };
-
-      canvas.onmousedown = startDraw;
-      canvas.onmousemove = moveDraw;
-      window.addEventListener('mouseup', endDraw);
-
-      canvas.ontouchstart = startDraw;
-      canvas.ontouchmove = moveDraw;
-      canvas.ontouchend = endDraw;
+      window.onpointerup = () => { isDrawing = false; };
     }
 
-    function clearSignaturePad(key) {
-      const st = sigState[key];
-      if (!st || !st.canvas) return;
-      const dpr = window.devicePixelRatio || 1;
-      st.ctx.clearRect(0, 0, st.canvas.width / dpr, st.canvas.height / dpr);
-      st.hasStrokes = false;
-      const ph = document.getElementById(st.placeholderId);
-      if (ph) ph.style.display = 'flex';
-    }
-
-    function getCompactSignatureDataUrl(key) {
-      const st = sigState[key];
-      if (!st || !st.hasStrokes || !st.canvas) return '';
-      const off = document.createElement('canvas');
-      off.width = 130;
-      off.height = 40;
-      const octx = off.getContext('2d');
-      octx.fillStyle = '#ffffff';
-      octx.fillRect(0, 0, off.width, off.height);
-      octx.drawImage(st.canvas, 0, 0, off.width, off.height);
-      return off.toDataURL('image/jpeg', 0.5);
-    }
-
-    /* =========================================================
-       DEPUTY SUBMISSION & ADMIN APPROVAL WITH GUARDIAN SIGNATURE
-       ========================================================= */
-    function submitPermission(e) {
-      e.preventDefault();
-      if (currentSession.role !== 'deputy') {
-        showToast('صلاحية تسجيل الطلبات متاحة لحساب الوكيل فقط');
-        return;
-      }
-
-      const now = new Date();
-      const isoDate = now.toISOString().split('T')[0];
-      const timeStr = now.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
-
-      const newRec = {
-        id: 'PRM-' + Date.now(),
-        date: isoDate,
-        academicId: document.getElementById('academicId').value.trim(),
-        studentName: document.getElementById('studentName').value.trim(),
-        grade: document.getElementById('grade').value,
-        classSection: document.getElementById('classSection').value,
-        guardianName: document.getElementById('guardianName').value.trim(),
-        relation: document.getElementById('relation').value,
-        guardianPhone: document.getElementById('guardianPhone').value.trim(),
-        deputyName: document.getElementById('deputyName').value.trim(),
-        reason: document.getElementById('reason').value,
-        deputyNotes: document.getElementById('deputyNotes').value.trim() || 'لا توجد ملاحظات',
-        requestTime: timeStr,
-        exitTime: '-',
-        adminName: '-',
-        guardianSig: '',
-        status: 'pending',
-        createdAt: Date.now(),
-        updatedAt: Date.now()
-      };
-
-      records.unshift(newRec);
-      saveAllSchoolState(newRec);
-      playNotificationBeep();
-      showToast(`تم إرسال طلب استئذان الطالب (${newRec.studentName}) إلى الموظف الإداري`);
-
-      document.getElementById('permission-form').reset();
-      document.getElementById('deputyName').value = currentSession.userName || settings.deputyName;
-      document.getElementById('classSection').innerHTML = '<option value="">اختر الفصل...</option>';
-      document.getElementById('studentSelect').innerHTML = '<option value="">-- اختر الصف والفصل أولاً لعرض الطلاب --</option>';
-    }
-
-    let pendingApprovalRecordId = null;
-
-    function openApprovalSigModal(id) {
-      const rec = records.find(r => r.id === id);
-      if (!rec) return;
-      pendingApprovalRecordId = id;
-      document.getElementById('approval-student-summary').innerHTML = `
-        <strong>الطالب:</strong> ${rec.studentName} (${rec.grade} / ${rec.classSection})<br/>
-        <strong>سبب الاستئذان:</strong> ${rec.reason} | <strong>الوكيل المصرّح:</strong> ${rec.deputyName}
-      `;
-      document.getElementById('approval-guardian-label').textContent = `${rec.guardianName} (${rec.relation})`;
-      document.getElementById('approval-sig-modal').classList.add('open');
-      setTimeout(() => {
-        setupSignatureCanvas('guardian', 'canvas-guardian-sig', 'placeholder-guardian');
-      }, 60);
-    }
-
-    function closeApprovalSigModal() {
-      document.getElementById('approval-sig-modal').classList.remove('open');
-      pendingApprovalRecordId = null;
-    }
-
-    function confirmApprovalWithSignatures() {
-      if (!pendingApprovalRecordId) return;
-      if (!sigState.guardian.hasStrokes) {
-        showToast('يرجى توقيع ولي الأمر المستلم باللون الأزرق أولاً');
-        return;
-      }
-
-      const rec = records.find(r => r.id === pendingApprovalRecordId);
-      if (!rec) return;
-
-      const now = new Date();
-      rec.status = 'approved';
-      rec.exitTime = now.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
-      rec.adminName = (currentSession.role === 'admin' && currentSession.userName) ? currentSession.userName : settings.adminName;
-      rec.guardianSig = getCompactSignatureDataUrl('guardian');
-      rec.updatedAt = Date.now();
-      lastLocalMutationAt = Date.now();
-
-      const approvedId = rec.id;
-      closeApprovalSigModal();
-
-      // Immediately update localStorage & UI lists before opening print preview
-      const code = currentSession.schoolCode || settings.schoolCode || 'NAJRAN-101';
-      const keys = getStorageKeys(code);
-      try {
-        localStorage.setItem(keys.local, JSON.stringify({
-          records,
-          studentsDB,
-          excelLinkInfo,
-          settings,
-          updatedAt: Date.now()
-        }));
-      } catch (e) {}
-
-      renderAdminCards();
-      renderDeputyList();
-      renderReports();
-
-      saveAllSchoolState(rec);
-      playNotificationBeep();
-      showToast(`تم اعتماد خروج الطالب (${rec.studentName}) وإضافته للطلبات المعتمدة مباشرة!`);
-      openPermitModal(approvedId);
-    }
-
-    function rejectPermission(id) {
-      const rec = records.find(r => r.id === id);
-      if (!rec) return;
-      const now = new Date();
-      rec.status = 'rejected';
-      rec.exitTime = now.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
-      rec.adminName = (currentSession.role === 'admin' && currentSession.userName) ? currentSession.userName : settings.adminName;
-      rec.updatedAt = Date.now();
-      refreshAllViews();
-      saveAllSchoolState(rec);
-      showToast(`تم رفض طلب استئذان الطالب (${rec.studentName})`);
-    }
-
-    /* =========================================================
-       RENDER VIEWS (DEPUTY, ADMIN, REPORTS)
-       ========================================================= */
-    function refreshAllViews() {
-      document.getElementById('school-subtitle').textContent = `${settings.schoolName} - ${settings.regionName}`;
-      document.getElementById('active-school-code-label').textContent = currentSession.schoolCode || settings.schoolCode;
-      document.getElementById('students-db-badge').textContent = `${studentsDB.length} طالب مسجل`;
-
-      const deputyField = document.getElementById('deputyName');
-      if (deputyField && !deputyField.value) {
-        deputyField.value = (currentSession.role === 'deputy' && currentSession.userName) ? currentSession.userName : settings.deputyName;
-      }
-
-      const bannerAdmin = document.getElementById('banner-admin-name');
-      if (bannerAdmin) {
-        bannerAdmin.textContent = (currentSession.role === 'admin' && currentSession.userName) ? currentSession.userName : settings.adminName;
-      }
-
-      populateGradeDropdown();
-      renderDeputyList();
-      renderAdminCards();
-      renderReports();
-    }
-
-    function renderDeputyList() {
-      const container = document.getElementById('deputy-list');
-      const today = new Date().toISOString().split('T')[0];
-      const todayRecs = records.filter(r => r.date === today);
-      document.getElementById('deputy-today-count').textContent = `${todayRecs.length} طلبات`;
-
-      if (todayRecs.length === 0) {
-        container.innerHTML = `<p class="hint" style="text-align:center;padding:1.5rem;">لا توجد طلبات استئذان مسجلة لهذا اليوم حتى الآن.</p>`;
-        return;
-      }
-
-      container.innerHTML = todayRecs.map(r => {
-        const badgeClass = r.status === 'approved' ? 'status-approved' : r.status === 'rejected' ? 'status-rejected' : 'status-pending';
-        const statusText = r.status === 'approved' ? 'تم الخروج' : r.status === 'rejected' ? 'مرفوض' : 'بانتظار البوابة';
-        return `
-          <div class="req-item">
-            <div>
-              <h4>${r.studentName} <small style="color:#475569;">(${r.grade} / ${r.classSection})</small></h4>
-              <p>المستلم: ${r.guardianName} (${r.relation}) | السبب: ${r.reason} | الوقت: ${r.requestTime}</p>
-            </div>
-            <div style="display:flex;align-items:center;gap:0.4rem;">
-              <span class="status-badge ${badgeClass}">${statusText}</span>
-              ${r.status === 'approved' ? `<button class="btn btn-outline btn-sm" onclick="openPermitModal('${r.id}')" title="طباعة التصريح"><i class="fa-solid fa-print"></i></button>` : ''}
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function renderAdminCards() {
-      const pending = records.filter(r => r.status === 'pending');
-      const processed = records.filter(r => r.status !== 'pending').slice(0, 18);
-
-      const badge = document.getElementById('pending-badge');
-      badge.textContent = pending.length;
-      badge.classList.toggle('pulse', pending.length > 0);
-
-      document.getElementById('admin-stat-pending').textContent = pending.length;
-      document.getElementById('admin-stat-approved').textContent = records.filter(r => r.status === 'approved').length;
-
-      const pendingGrid = document.getElementById('admin-pending-grid');
-      if (pending.length === 0) {
-        pendingGrid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:#64748b;">لا توجد طلبات معلقة بانتظار البوابة حالياً.</div>`;
-      } else {
-        pendingGrid.innerHTML = pending.map(r => `
-          <div class="admin-card">
-            <div class="admin-card-top">
-              <div>
-                <h4>${r.studentName}</h4>
-                <small style="color:#0369a1;font-weight:800;">${r.grade} - فصل (${r.classSection}) | الرقم: ${r.academicId}</small>
-              </div>
-              <span class="status-badge status-pending">بانتظار الاعتماد</span>
-            </div>
-            <div class="admin-card-details">
-              <div><strong>المستلم:</strong> ${r.guardianName} (${r.relation}) — جوال: ${r.guardianPhone}</div>
-              <div><strong>سبب الاستئذان:</strong> ${r.reason}</div>
-              <div><strong>الوكيل المصرّح:</strong> ${r.deputyName} | <strong>وقت الطلب:</strong> ${r.requestTime}</div>
-              <div><strong>ملاحظات:</strong> ${r.deputyNotes}</div>
-            </div>
-            <div class="admin-card-actions">
-              <button class="btn btn-success btn-sm" style="flex:1;" onclick="openApprovalSigModal('${r.id}')">
-                <i class="fa-solid fa-pen-nib"></i> توقيع ولي الأمر والسماح بالخروج
-              </button>
-              <button class="btn btn-danger btn-sm" onclick="rejectPermission('${r.id}')">
-                <i class="fa-solid fa-xmark"></i> رفض
-              </button>
-            </div>
-          </div>
-        `).join('');
-      }
-
-      const processedGrid = document.getElementById('admin-processed-grid');
-      if (processed.length === 0) {
-        processedGrid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:#64748b;">لا توجد طلبات معالجة بعد.</div>`;
-      } else {
-        processedGrid.innerHTML = processed.map(r => {
-          const isApp = r.status === 'approved';
-          return `
-            <div class="admin-card ${isApp ? 'approved' : 'rejected'}">
-              <div class="admin-card-top">
-                <div>
-                  <h4>${r.studentName}</h4>
-                  <small style="color:#475569;">${r.grade} / ${r.classSection}</small>
-                </div>
-                <span class="status-badge ${isApp ? 'status-approved' : 'status-rejected'}">${isApp ? 'تم الخروج' : 'مرفوض'}</span>
-              </div>
-              <div class="admin-card-details">
-                <div><strong>المستلم:</strong> ${r.guardianName} (${r.relation})</div>
-                <div><strong>وقت الخروج:</strong> ${r.exitTime} | <strong>الإداري:</strong> ${r.adminName}</div>
-              </div>
-              ${isApp ? `
-                <div class="admin-card-actions">
-                  <button class="btn btn-primary btn-sm btn-block" onclick="openPermitModal('${r.id}')">
-                    <i class="fa-solid fa-print"></i> معاينة وطباعة تصريح الخروج
-                  </button>
-                </div>
-              ` : ''}
-            </div>
-          `;
-        }).join('');
-      }
-    }
-
-    function getFilteredRecords() {
-      const q = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
-      const st = document.getElementById('filter-status')?.value || 'all';
-      const dt = document.getElementById('filter-date')?.value || '';
-
-      return records.filter(r => {
-        const matchText = !q ||
-          (r.studentName && r.studentName.toLowerCase().includes(q)) ||
-          (r.academicId && String(r.academicId).toLowerCase().includes(q)) ||
-          (r.guardianName && r.guardianName.toLowerCase().includes(q));
-        const matchStatus = st === 'all' || r.status === st;
-        const matchDate = !dt || r.date === dt;
-        return matchText && matchStatus && matchDate;
-      });
-    }
-
-    function renderReports() {
-      document.getElementById('rep-total').textContent = records.length;
-      document.getElementById('rep-approved').textContent = records.filter(r => r.status === 'approved').length;
-      document.getElementById('rep-pending').textContent = records.filter(r => r.status === 'pending').length;
-      document.getElementById('rep-rejected').textContent = records.filter(r => r.status === 'rejected').length;
-
-      const list = getFilteredRecords();
-      const tbody = document.getElementById('reports-tbody');
-
-      if (list.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="13" style="padding:1.2rem;color:#64748b;">لا توجد سجلات مطابقة لمعايير البحث.</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = list.map((r, idx) => {
-        const badgeClass = r.status === 'approved' ? 'status-approved' : r.status === 'rejected' ? 'status-rejected' : 'status-pending';
-        const statusText = r.status === 'approved' ? 'تم الخروج' : r.status === 'rejected' ? 'مرفوض' : 'بانتظار الاعتماد';
-        return `
-          <tr>
-            <td>${idx + 1}</td>
-            <td>${r.date}</td>
-            <td>${r.academicId}</td>
-            <td><strong>${r.studentName}</strong></td>
-            <td>${r.grade} (${r.classSection})</td>
-            <td>${r.reason}</td>
-            <td>${r.deputyName}</td>
-            <td>${r.guardianName} (${r.relation})</td>
-            <td>${r.requestTime}</td>
-            <td>${r.exitTime}</td>
-            <td>${r.adminName}</td>
-            <td><span class="status-badge ${badgeClass}">${statusText}</span></td>
-            <td>
-              ${r.status === 'approved' ? `<button class="btn btn-primary btn-sm" onclick="openPermitModal('${r.id}')"><i class="fa-solid fa-print"></i></button>` : '-'}
-            </td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    /* =========================================================
-       OFFICIAL PERMIT & DETAILED REPORT PREVIEW & PRINT
-       ========================================================= */
-    function buildUnifiedOfficialHeader(rightExtra, leftExtra) {
-      return `
-        <div class="unified-official-header">
-          <div class="header-right-info">
-            <div>المملكة العربية السعودية</div>
-            <div>وزارة التعليم</div>
-            <div>${settings.regionName}</div>
-            <div>${settings.schoolName}</div>
-            ${rightExtra || ''}
-          </div>
-          <div class="header-center-logo">
-            <img src="${MINISTRY_LOGO}" alt="شعار وزارة التعليم" onerror="this.style.display='none'" />
-          </div>
-          <div class="header-left-info">
-            ${leftExtra || ''}
-          </div>
-        </div>
-      `;
-    }
-
-    function openPermitModal(id) {
-      const r = records.find(item => item.id === id);
+    function openSigModal(id) {
+      const r = state.records.find(x => x.id === id);
       if (!r) return;
+      activeSigRecordId = id;
+      document.getElementById('sig-student-info').innerHTML = `
+        الطالب: <strong>${r.student}</strong> (${r.grade})<br/>
+        المستلم: <strong>${r.guardian}</strong> | جوال: ${r.phone}
+      `;
+      document.getElementById('sig-modal').classList.add('open');
+      setTimeout(initCanvas, 50);
+    }
 
-      const dialog = document.getElementById('permit-modal-dialog');
-      dialog.classList.remove('wide-report-modal');
-      document.getElementById('permit-modal-title').innerHTML = '<i class="fa-solid fa-print"></i> معاينة تصريح الخروج الرسمي';
+    function closeSigModal() {
+      document.getElementById('sig-modal').classList.remove('open');
+      activeSigRecordId = null;
+    }
 
-      const guardianSigHtml = r.guardianSig
-        ? `<img src="${r.guardianSig}" alt="توقيع ولي الأمر" />`
-        : `<span style="color:#64748b;font-size:0.74rem;">معتمد إلكترونياً</span>`;
+    function clearSignature() {
+      initCanvas();
+    }
 
-      const html = `
-        <div class="official-doc-frame compact-permit">
-          <span class="corner-ornament corner-tl"></span>
-          <span class="corner-ornament corner-tr"></span>
-          <span class="corner-ornament corner-bl"></span>
-          <span class="corner-ornament corner-br"></span>
+    function approveWithSignature() {
+      if (!activeSigRecordId) return;
+      if (!hasDrawn) {
+        showToast('يرجى رسم توقيع ولي الأمر أولاً');
+        return;
+      }
+      const r = state.records.find(x => x.id === activeSigRecordId);
+      if (!r) return;
+      const canvas = document.getElementById('guardian-canvas');
+      r.signature = canvas.toDataURL('image/jpeg', 0.65);
+      r.status = 'approved';
+      r.approvedAt = new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
+      saveState();
+      closeSigModal();
+      renderAll();
+      showToast('تم اعتماد التوقيع وإضافة الطلب إلى الطلبات المعتمدة مباشرة');
+      openPermitModal(r.id);
+    }
 
-          ${buildUnifiedOfficialHeader(
-            '',
-            `<div>رقم التصريح: ${r.id.slice(-6)}</div><div>التاريخ: ${r.date}</div><div>وقت الخروج: ${r.exitTime}</div>`
-          )}
+    // ===== Permit Preview =====
+    function openPermitModal(id) {
+      const r = state.records.find(x => x.id === id);
+      if (!r) return;
+      const sigHtml = r.signature
+        ? `<img src="${r.signature}" alt="توقيع ولي الأمر" class="h-14 mx-auto object-contain" />`
+        : `<span class="text-xs text-slate-400">غير موقع</span>`;
 
-          <div class="doc-banner-title">تصريح خروج طالب أثناء الدوام الرسمي</div>
-
-          <table class="permit-table">
-            <tr>
-              <td class="lbl">اسم الطالب</td>
-              <td><strong>${r.studentName}</strong></td>
-              <td class="lbl">الرقم الأكاديمي</td>
-              <td>${r.academicId}</td>
-            </tr>
-            <tr>
-              <td class="lbl">الصف الدراسي</td>
-              <td>${r.grade}</td>
-              <td class="lbl">الفصل / الشعبة</td>
-              <td>${r.classSection}</td>
-            </tr>
-            <tr>
-              <td class="lbl">اسم المستلم</td>
-              <td>${r.guardianName}</td>
-              <td class="lbl">صلة القرابة</td>
-              <td>${r.relation}</td>
-            </tr>
-            <tr>
-              <td class="lbl">جوال ولي الأمر</td>
-              <td style="direction:ltr;text-align:right;">${r.guardianPhone}</td>
-              <td class="lbl">سبب الاستئذان</td>
-              <td>${r.reason}</td>
-            </tr>
-          </table>
-
-          <div class="permit-notes-line">
-            <strong>ملاحظات الوكيل:</strong> ${r.deputyNotes}
+      document.getElementById('permit-preview-area').innerHTML = `
+        <div class="border-2 border-slate-800 rounded-xl p-5 text-slate-900">
+          <div class="text-center border-b-2 border-slate-300 pb-3 mb-4">
+            <h2 class="text-lg font-black">${state.schoolName}</h2>
+            <p class="text-xs font-bold text-slate-600 mt-0.5">تصريح خروج طالب (رقم: ${r.id})</p>
           </div>
-
-          <div class="permit-signatures">
+          <div class="grid grid-cols-2 gap-3 text-xs sm:text-sm mb-5">
+            <div><span class="text-slate-500 font-bold">اسم الطالب:</span><br/><strong>${r.student}</strong></div>
+            <div><span class="text-slate-500 font-bold">الصف / الفصل:</span><br/><strong>${r.grade}</strong></div>
+            <div><span class="text-slate-500 font-bold">ولي الأمر المستلم:</span><br/><strong>${r.guardian}</strong></div>
+            <div><span class="text-slate-500 font-bold">سبب الاستئذان:</span><br/><strong>${r.reason}</strong></div>
+            <div><span class="text-slate-500 font-bold">وقت التسجيل:</span><br/><strong>${r.createdAt}</strong></div>
+            <div><span class="text-slate-500 font-bold">وقت الخروج المعتمد:</span><br/><strong>${r.approvedAt || '—'}</strong></div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center border-t border-slate-300 pt-4 text-[11px]">
             <div>
               <strong>وكيل شؤون الطلاب</strong>
-              <div class="sig-box"><span style="color:#1e3a8a;font-size:0.75rem;">مصرّح إلكترونياً ✓</span></div>
+              <div class="h-14 flex items-center justify-center text-blue-800 font-bold">مصرّح إلكترونياً ✓</div>
               <div>${r.deputyName}</div>
             </div>
             <div>
-              <strong>الموظف الإداري (البوابة)</strong>
-              <div class="sig-box"><span style="color:#0f766e;font-size:0.75rem;">معتمد بالبوابة ✓</span></div>
+              <strong>الموظف الإداري</strong>
+              <div class="h-14 flex items-center justify-center text-emerald-700 font-bold">معتمد بالبوابة ✓</div>
               <div>${r.adminName}</div>
             </div>
             <div>
-              <strong>توقيع ولي الأمر المستلم</strong>
-              <div class="sig-box">${guardianSigHtml}</div>
-              <div>${r.guardianName}</div>
+              <strong>توقيع ولي الأمر</strong>
+              <div class="h-14 flex items-center justify-center">${sigHtml}</div>
+              <div>${r.guardian}</div>
             </div>
           </div>
-        </div>
-      `;
-
-      document.getElementById('permit-preview-area').innerHTML = html;
-      document.getElementById('print-area').innerHTML = html;
-      document.getElementById('permit-modal').classList.add('open');
-    }
-
-    function openReportPreviewModal() {
-      const list = getFilteredRecords();
-      const dialog = document.getElementById('permit-modal-dialog');
-      dialog.classList.add('wide-report-modal');
-      document.getElementById('permit-modal-title').innerHTML = '<i class="fa-solid fa-file-lines"></i> معاينة التقرير الإحصائي المفصل';
-
-      const todayStr = new Date().toLocaleDateString('ar-SA');
-      const total = list.length;
-      const appCount = list.filter(r => r.status === 'approved').length;
-      const penCount = list.filter(r => r.status === 'pending').length;
-      const rejCount = list.filter(r => r.status === 'rejected').length;
-
-      const rowsHtml = list.length === 0
-        ? `<tr><td colspan="11">لا توجد سجلات لعرضها</td></tr>`
-        : list.map((r, i) => {
-            const stText = r.status === 'approved' ? 'معتمد' : r.status === 'rejected' ? 'مرفوض' : 'انتظار';
-            return `
-              <tr>
-                <td>${i + 1}</td>
-                <td>${r.academicId}</td>
-                <td>${r.date}</td>
-                <td>${r.studentName}</td>
-                <td>${r.grade} (${r.classSection})</td>
-                <td>${r.reason}</td>
-                <td>${r.deputyName}</td>
-                <td>${r.guardianName} (${r.relation})</td>
-                <td>${r.exitTime}</td>
-                <td>${r.adminName}</td>
-                <td>${stText}</td>
-              </tr>
-            `;
-          }).join('');
-
-      const html = `
-        <div class="official-doc-frame full-report">
-          <span class="corner-ornament corner-tl"></span>
-          <span class="corner-ornament corner-tr"></span>
-          <span class="corner-ornament corner-bl"></span>
-          <span class="corner-ornament corner-br"></span>
-
-          ${buildUnifiedOfficialHeader(
-            '',
-            `<div>تاريخ التقرير: ${todayStr}</div><div>إجمالي السجلات: ${total}</div>`
-          )}
-
-          <div class="doc-banner-title">تقرير وإحصائيات حركة استئذان الطلاب المفصل</div>
-
-          <div class="report-summary-strip">
-            <div class="rep-sum-box"><strong>${total}</strong><span>إجمالي الطلبات</span></div>
-            <div class="rep-sum-box"><strong>${appCount}</strong><span>تم الخروج (معتمد)</span></div>
-            <div class="rep-sum-box"><strong>${penCount}</strong><span>قيد الانتظار</span></div>
-            <div class="rep-sum-box"><strong>${rejCount}</strong><span>مرفوضة</span></div>
-          </div>
-
-          <table class="report-print-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>الرقم الأكاديمي</th>
-                <th>التاريخ</th>
-                <th>اسم الطالب</th>
-                <th>الصف/الفصل</th>
-                <th>السبب</th>
-                <th>الوكيل</th>
-                <th>المستلم</th>
-                <th>وقت الخروج</th>
-                <th>الموظف الإداري</th>
-                <th>الحالة</th>
-              </tr>
-            </thead>
-            <tbody>${rowsHtml}</tbody>
-          </table>
-
-          <div class="report-footer-sigs">
-            <div>إعداد الموظف الإداري: ${settings.adminName}</div>
-            <div>وكيل شؤون الطلاب: ${settings.deputyName}</div>
-            <div>اعتماد مدير المدرسة: ${settings.principalName}</div>
+          <div class="mt-4 pt-3 border-t border-dashed border-slate-400 text-center text-[10px] text-slate-600 font-bold">
+            أُصدر هذا التصريح عبر بوابة الاستئذان المدرسي، وهي منصة مستقلة وليست تابعة لوزارة التعليم. قرار خروج الطالب واعتماده مسؤولية المدرسة، ولا يسلم الطالب إلا لولي أمره أو من يفوضه.
           </div>
         </div>
       `;
-
-      document.getElementById('permit-preview-area').innerHTML = html;
-      document.getElementById('print-area').innerHTML = html;
       document.getElementById('permit-modal').classList.add('open');
     }
 
@@ -3159,295 +723,69 @@
       document.getElementById('permit-modal').classList.remove('open');
     }
 
-    function triggerPrint() {
-      window.print();
-    }
-
-    /* =========================================================
-       SETTINGS & EXCEL IMPORT/EXPORT
-       ========================================================= */
+    // ===== Settings =====
     function openSettingsModal() {
-      if (currentSession.role !== 'deputy') {
-        showToast('صلاحية الإعدادات متاحة لحساب الوكيل فقط');
-        return;
-      }
-      const modal = document.getElementById('settings-modal');
-      modal.classList.add('open');
-
-      document.getElementById('setting-school-code').value = currentSession.schoolCode || settings.schoolCode;
-      document.getElementById('setting-region-name').value = settings.regionName;
-      document.getElementById('setting-school-name').value = settings.schoolName;
-      document.getElementById('setting-principal-name').value = settings.principalName;
-      document.getElementById('setting-deputy-name').value = settings.deputyName;
-      document.getElementById('setting-admin-name').value = settings.adminName;
-      document.getElementById('setting-recovery-email').value = settings.recoveryEmail || '';
-      document.getElementById('setting-deputy-pin').value = settings.deputyPin;
-      document.getElementById('setting-admin-pin').value = settings.adminPin;
-
-      updateExcelLinkUI();
+      document.getElementById('settings-modal').classList.add('open');
+      document.getElementById('set-school-name').value = state.schoolName;
+      document.getElementById('set-deputy-name').value = state.deputyName;
+      document.getElementById('set-admin-name').value = state.adminName;
+      document.getElementById('set-deputy-pin').value = state.deputyPin;
+      document.getElementById('set-admin-pin').value = state.adminPin;
     }
 
     function closeSettingsModal() {
       document.getElementById('settings-modal').classList.remove('open');
     }
 
-    function updateExcelLinkUI() {
-      document.getElementById('modal-students-count').textContent = studentsDB.length;
-      const unlinkedBox = document.getElementById('excel-unlinked-actions');
-      const linkedBanner = document.getElementById('excel-linked-banner');
-      const resetSampleBtn = document.getElementById('btn-reset-sample-students');
-
-      if (excelLinkInfo && excelLinkInfo.fileName) {
-        unlinkedBox.style.display = 'none';
-        resetSampleBtn.style.display = 'none';
-        linkedBanner.style.display = 'flex';
-        document.getElementById('linked-excel-filename').textContent = excelLinkInfo.fileName;
-        document.getElementById('linked-excel-date').textContent = `تاريخ الربط: ${excelLinkInfo.linkedAt} (${studentsDB.length} طالب)`;
-      } else {
-        unlinkedBox.style.display = 'flex';
-        resetSampleBtn.style.display = 'inline-flex';
-        linkedBanner.style.display = 'none';
-      }
-    }
-
-    function unlinkStudentsExcel() {
-      excelLinkInfo = null;
-      updateExcelLinkUI();
-      saveAllSchoolState();
-      showToast('تم فك ارتباط ملف Excel بنجاح. يمكنك الآن ربط ملف جديد.');
-    }
-
     function saveSettings() {
-      const oldCode = (currentSession.schoolCode || settings.schoolCode || 'NAJRAN-101').trim().toUpperCase();
-      const newCode = (document.getElementById('setting-school-code').value.trim().toUpperCase() || oldCode).replace(/[^A-Z0-9_-]/g, '');
-
-      settings.schoolCode = newCode;
-      settings.regionName = document.getElementById('setting-region-name').value.trim() || settings.regionName;
-      settings.schoolName = document.getElementById('setting-school-name').value.trim() || settings.schoolName;
-      settings.principalName = document.getElementById('setting-principal-name').value.trim() || settings.principalName;
-      settings.deputyName = document.getElementById('setting-deputy-name').value.trim() || settings.deputyName;
-      settings.adminName = document.getElementById('setting-admin-name').value.trim() || settings.adminName;
-      settings.recoveryEmail = document.getElementById('setting-recovery-email').value.trim();
-
-      const dPin = normalizeDigits(document.getElementById('setting-deputy-pin').value.trim());
-      const aPin = normalizeDigits(document.getElementById('setting-admin-pin').value.trim());
-      if (dPin) settings.deputyPin = dPin;
-      if (aPin) settings.adminPin = aPin;
-
-      if (newCode !== oldCode) {
-        currentSession.schoolCode = newCode;
-        localStorage.setItem('school_perm_session_v11', JSON.stringify(currentSession));
-      }
-
-      if (currentSession.role === 'deputy') {
-        currentSession.userName = settings.deputyName;
-        document.getElementById('deputyName').value = settings.deputyName;
-      }
-
+      state.schoolName = document.getElementById('set-school-name').value.trim() || state.schoolName;
+      state.deputyName = document.getElementById('set-deputy-name').value.trim() || state.deputyName;
+      state.adminName = document.getElementById('set-admin-name').value.trim() || state.adminName;
+      state.deputyPin = document.getElementById('set-deputy-pin').value.trim() || state.deputyPin;
+      state.adminPin = document.getElementById('set-admin-pin').value.trim() || state.adminPin;
+      saveState();
+      document.getElementById('nav-school-name').textContent = state.schoolName;
       closeSettingsModal();
-      saveAllSchoolState();
-      showToast('تم حفظ الإعدادات ومزامنتها سحابياً بنجاح!');
+      showToast('تم حفظ إعدادات المدرسة بنجاح');
     }
 
-    function downloadStudentTemplate() {
-      if (typeof XLSX === 'undefined') {
-        showToast('مكتبة Excel قيد التحميل، حاول بعد لحظة.');
-        return;
+    function manualSync() {
+      saveState();
+      renderAll();
+      showToast('تم تحديث البيانات محلياً بنجاح');
+    }
+
+    // ===== Legal Modals =====
+    function openLegalModal(type) {
+      const titleEl = document.getElementById('legal-modal-title');
+      const bodyEl = document.getElementById('legal-modal-body');
+      if (type === 'privacy') {
+        titleEl.innerHTML = '<i class="fa-solid fa-user-shield"></i> سياسة خصوصية بوابة الاستئذان المدرسي';
+        bodyEl.innerHTML = `
+          <p><strong>1. من نحن ودورنا:</strong> بوابة الاستئذان المدرسي منصة مستقلة تساعد المدارس على تنظيم طلبات استئذان الطلاب واعتمادها وتوقيع ولي الأمر إلكترونيًا وطباعة التصاريح.</p>
+          <p><strong>2. البيانات التي نعالجها:</strong> بيانات حساب المدرسة، بيانات الموظفين، بيانات الطلاب المستوردة من Excel، وبيانات طلبات الاستئذان وتوقيع ولي الأمر. <strong>لا نطلب رقم هوية ولي الأمر.</strong></p>
+          <p><strong>3. أغراض المعالجة:</strong> تقديم خدمة الاستئذان للمدرسة، ومزامنة السجلات بين موظفيها المخولين، وإصدار التصاريح والتقارير. لا نبيع البيانات الشخصية ولا نستخدمها للإعلان.</p>
+          <p><strong>4. الحفظ والمزامنة:</strong> تُحفظ بعض بيانات التشغيل محليًا على جهاز المستخدم لتسريع العمل، وتُزامن سحابيًا لتمكين العمل من أجهزة مختلفة.</p>
+        `;
+      } else {
+        titleEl.innerHTML = '<i class="fa-solid fa-file-contract"></i> شروط استخدام بوابة الاستئذان المدرسي';
+        bodyEl.innerHTML = `
+          <p><strong>1. طبيعة الخدمة:</strong> منصة إلكترونية مستقلة لتنظيم طلبات استئذان الطلاب واعتمادها وتوقيع ولي الأمر إلكترونيًا. المنصة ليست تابعة لوزارة التعليم ولا معتمدة منها.</p>
+          <p><strong>2. الحساب والمسؤولية:</strong> تتحمل المدرسة مسؤولية حسابات موظفيها وكلمات مرورهم ورمز ربط المدرسة.</p>
+          <p><strong>3. قرار الخروج والتوقيع:</strong> قرار السماح بخروج الطالب مسؤولية المدرسة وموظفيها المخولين وحدهم، والتوقيع الإلكتروني داخل المنصة وسيلة توثيق داخلية.</p>
+          <p><strong>4. الأنظمة المطبقة:</strong> تخضع هذه الشروط لأنظمة المملكة العربية السعودية.</p>
+        `;
       }
-      const rows = [
-        {
-          'اسم الطالب': 'عبدالله محمد سعد القحطاني',
-          'الرقم الأكاديمي': '4470501',
-          'الصف': 'الأول الثانوي',
-          'الفصل': '1',
-          'اسم ولي الأمر': 'محمد سعد القحطاني',
-          'جوال ولي الأمر': '0501234567'
-        }
-      ];
-      const ws = XLSX.utils.json_to_sheet(rows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'الطلاب');
-      XLSX.writeFile(wb, 'قالب_بيانات_الطلاب_للاستئذان.xlsx');
+      document.getElementById('legal-modal').classList.add('open');
     }
 
-    function importStudentsExcel(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      if (typeof XLSX === 'undefined') {
-        showToast('مكتبة Excel غير متوفرة حالياً.');
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onload = function(evt) {
-        try {
-          const data = new Uint8Array(evt.target.result);
-          const workbook = XLSX.read(data, { type: 'array' });
-          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-          const jsonRows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
-
-          const parsed = jsonRows.map((row, i) => ({
-            studentName: String(row['اسم الطالب'] || row['الاسم'] || '').trim(),
-            academicId: String(row['الرقم الأكاديمي'] || row['السجل المدني'] || `STD-${1000 + i}`).trim(),
-            grade: String(row['الصف'] || row['الصف الدراسي'] || 'غير محدد').trim(),
-            classSection: String(row['الفصل'] || row['الشعبة'] || '1').trim(),
-            guardianName: String(row['اسم ولي الأمر'] || row['ولي الأمر'] || '').trim(),
-            guardianPhone: String(row['جوال ولي الأمر'] || row['الجوال'] || '').trim()
-          })).filter(s => s.studentName);
-
-          if (parsed.length === 0) {
-            showToast('لم يتم العثور على أسماء طلاب صالحة داخل الملف!');
-            return;
-          }
-
-          studentsDB = parsed;
-          excelLinkInfo = {
-            fileName: file.name,
-            linkedAt: new Date().toLocaleDateString('ar-SA')
-          };
-          updateExcelLinkUI();
-          saveAllSchoolState();
-          showToast(`تم ربط وتثبيت ملف (${file.name}) بنجاح (${parsed.length} طالب)!`);
-        } catch (err) {
-          showToast('حدث خطأ أثناء قراءة ملف Excel، تأكد من صيغة الملف.');
-        }
-      };
-      reader.readAsArrayBuffer(file);
+    function closeLegalModal() {
+      document.getElementById('legal-modal').classList.remove('open');
     }
-
-    function resetSampleStudents() {
-      studentsDB = [...DEFAULT_STUDENTS];
-      excelLinkInfo = null;
-      updateExcelLinkUI();
-      saveAllSchoolState();
-      showToast('تمت استعادة قائمة الطلاب التجريبية');
-    }
-
-    let confirmClearArmed = false;
-    function clearAllRecords() {
-      const btn = document.getElementById('btn-clear-records');
-      if (!confirmClearArmed) {
-        confirmClearArmed = true;
-        btn.textContent = 'اضغط مرة أخرى لتأكيد مسح السجل نهائياً';
-        setTimeout(() => {
-          confirmClearArmed = false;
-          if (btn) btn.textContent = 'مسح سجل الاستئذان فقط';
-        }, 4000);
-        return;
-      }
-      confirmClearArmed = false;
-      btn.textContent = 'مسح سجل الاستئذان فقط';
-      records = [];
-      saveAllSchoolState(null, { clearedAt: Date.now() });
-      showToast('تم مسح سجل الاستئذان بنجاح');
-    }
-
-    function exportToExcel() {
-      if (typeof XLSX === 'undefined') {
-        showToast('مكتبة Excel غير متوفرة حالياً.');
-        return;
-      }
-      const list = getFilteredRecords();
-      if (list.length === 0) {
-        showToast('لا توجد سجلات لتصديرها');
-        return;
-      }
-      const exportRows = list.map((r, idx) => ({
-        '#': idx + 1,
-        'التاريخ': r.date,
-        'الرقم الأكاديمي': r.academicId,
-        'اسم الطالب': r.studentName,
-        'الصف': r.grade,
-        'الفصل': r.classSection,
-        'سبب الاستئذان': r.reason,
-        'الوكيل المصرّح': r.deputyName,
-        'اسم المستلم': r.guardianName,
-        'صلة القرابة': r.relation,
-        'جوال ولي الأمر': r.guardianPhone,
-        'وقت الطلب': r.requestTime,
-        'وقت الخروج': r.exitTime,
-        'الموظف الإداري': r.adminName,
-        'الحالة': r.status === 'approved' ? 'تم الخروج' : r.status === 'rejected' ? 'مرفوض' : 'بانتظار الاعتماد'
-      }));
-      const ws = XLSX.utils.json_to_sheet(exportRows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'سجل الاستئذان');
-      XLSX.writeFile(wb, `سجل_استئذان_الطلاب_${new Date().toISOString().split('T')[0]}.xlsx`);
-    }
-
-    /* =========================================================
-       TOAST & AUDIO NOTIFICATION
-       ========================================================= */
-    function showToast(msg) {
-      const container = document.getElementById('toast-container');
-      if (!container) return;
-      const el = document.createElement('div');
-      el.className = 'toast';
-      el.innerHTML = `<i class="fa-solid fa-circle-info"></i> <span>${msg}</span>`;
-      container.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = '0';
-        el.style.transition = 'opacity 0.3s';
-        setTimeout(() => el.remove(), 300);
-      }, 3600);
-    }
-
-    function playNotificationBeep() {
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        const ctx = new AudioCtx();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(740, ctx.currentTime);
-        gain.gain.setValueAtTime(0.08, ctx.currentTime);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.14);
-      } catch (e) {}
-    }
-
-    /* =========================================================
-       INITIALIZE ON LOAD
-       ========================================================= */
-    window.addEventListener('storage', (e) => {
-      const code = currentSession.schoolCode || settings.schoolCode || 'NAJRAN-101';
-      const keys = getStorageKeys(code);
-      if (e.key === keys.local && e.newValue) {
-        try {
-          applyLoadedSchoolData(JSON.parse(e.newValue), code);
-          refreshAllViews();
-        } catch (err) {}
-      }
-    });
-
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && currentSession.loggedIn) {
-        manualForceSync(true);
-      }
-    });
 
     window.addEventListener('DOMContentLoaded', () => {
-      checkUrlQuickLink();
-      const savedCode = currentSession.schoolCode || settings.schoolCode || 'NAJRAN-101';
-      document.getElementById('login-school-code').value = savedCode;
-      const keys = getStorageKeys(savedCode);
-      try {
-        const localRaw = localStorage.getItem(keys.local);
-        if (localRaw) {
-          applyLoadedSchoolData(JSON.parse(localRaw), savedCode);
-        }
-      } catch (e) {}
-
-      if (currentSession.loggedIn) {
-        applyRolePermissions();
-        manualForceSync(true);
-        startLiveAutoSync();
-      } else {
-        refreshAllViews();
-      }
+      loadState();
+      renderAll();
     });
   </script>
 </body>
