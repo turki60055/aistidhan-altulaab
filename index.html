@@ -42,11 +42,36 @@
       height: 180px;
       display: block;
     }
+    @media (max-width: 640px) {
+      .sig-canvas { height: 150px; }
+      .modal-backdrop { padding: 0.5rem; align-items: flex-end; }
+      .modal-backdrop > div { max-height: 92vh; overflow-y: auto; border-radius: 1rem; }
+    }
     @media print {
-      .no-print { display: none !important; }
-      body { background: #ffffff !important; }
-      .modal-backdrop { position: static !important; background: none !important; padding: 0 !important; }
-      .print-only { display: block !important; box-shadow: none !important; border: none !important; width: 100% !important; max-width: 100% !important; }
+      @page { size: A4 portrait; margin: 12mm; }
+      html, body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
+      .no-print, #login-screen, #app-screen, #sig-modal, #settings-modal, #legal-modal, #toast {
+        display: none !important;
+        visibility: hidden !important;
+      }
+      #permit-modal {
+        display: block !important;
+        position: static !important;
+        background: none !important;
+        backdrop-filter: none !important;
+        padding: 0 !important;
+        inset: auto !important;
+      }
+      #permit-modal .print-only {
+        display: block !important;
+        box-shadow: none !important;
+        border: none !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        border-radius: 0 !important;
+        overflow: visible !important;
+      }
+      #permit-preview-area { padding: 0 !important; }
     }
   </style>
 </head>
@@ -563,7 +588,6 @@
       if (el) el.textContent = new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     }
 
-    // ===== Login & Roles =====
     function selectLoginRole(role) {
       document.getElementById('login-role').value = role;
       const dBtn = document.getElementById('role-btn-deputy');
@@ -640,7 +664,6 @@
       renderAll();
     }
 
-    // ===== Student Search & Auto-fill =====
     function filterStudentSuggestions(q) {
       const box = document.getElementById('student-suggestions');
       const query = q.trim();
@@ -649,7 +672,7 @@
       if (matches.length === 0) {
         box.innerHTML = '<div class="p-3 text-xs text-slate-400 text-center">لا توجد نتائج مطابقة</div>';
       } else {
-        box.innerHTML = matches.slice(0, 8).map((s, idx) => `
+        box.innerHTML = matches.slice(0, 8).map(s => `
           <button type="button" onclick="selectStudentSuggestion('${s.name.replace(/'/g, "\\'")}','${(s.grade||'').replace(/'/g, "\\'")}','${(s.guardian||'').replace(/'/g, "\\'")}','${(s.phone||'').replace(/'/g, "\\'")}')"
             class="w-full text-right px-3 py-2 hover:bg-blue-50 border-b border-slate-100 last:border-0 text-xs">
             <div class="font-bold text-slate-900">${s.name}</div>
@@ -669,7 +692,6 @@
       document.getElementById('student-search-input').value = '';
     }
 
-    // ===== Requests CRUD =====
     function createRequest(e) {
       e.preventDefault();
       const now = new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
@@ -714,13 +736,11 @@
       document.getElementById('stat-pending').textContent = pending.length;
       document.getElementById('stat-approved').textContent = approved.length;
 
-      // Reports Stats
       document.getElementById('rep-total').textContent = state.records.length;
       document.getElementById('rep-approved').textContent = approved.length;
       document.getElementById('rep-pending').textContent = pending.length;
       document.getElementById('rep-rejected').textContent = rejected.length;
 
-      // Deputy List
       const deputyEl = document.getElementById('deputy-list');
       if (state.records.length === 0) {
         deputyEl.innerHTML = '<div class="text-center py-6 text-slate-400 text-sm">لا توجد طلبات مسجلة حتى الآن.</div>';
@@ -747,7 +767,6 @@
         }).join('');
       }
 
-      // Admin Pending
       const pendingEl = document.getElementById('admin-pending-list');
       if (pending.length === 0) {
         pendingEl.innerHTML = '<div class="bg-white border border-slate-200 rounded-xl p-6 text-center text-slate-400 text-sm font-semibold">لا توجد طلبات معلقة بانتظار البوابة حالياً.</div>';
@@ -769,7 +788,6 @@
           </div>`).join('');
       }
 
-      // Admin Done
       const doneEl = document.getElementById('admin-done-list');
       if (done.length === 0) {
         doneEl.innerHTML = '<div class="bg-white border border-slate-200 rounded-xl p-6 text-center text-slate-400 text-sm font-semibold">لا توجد طلبات معالجة بعد.</div>';
@@ -789,7 +807,6 @@
           </div>`).join('');
       }
 
-      // Reports Table
       const tbody = document.getElementById('reports-table-body');
       tbody.innerHTML = state.records.map(r => `
         <tr class="hover:bg-slate-50">
@@ -805,7 +822,6 @@
         </tr>`).join('');
     }
 
-    // ===== Guardian Signature Canvas =====
     function initCanvas() {
       const canvas = document.getElementById('guardian-canvas');
       const rect = canvas.getBoundingClientRect();
@@ -883,7 +899,6 @@
       openPermitModal(r.id);
     }
 
-    // ===== Permit Preview & Print =====
     function openPermitModal(id) {
       const r = state.records.find(x => x.id === id);
       if (!r) return;
@@ -935,7 +950,6 @@
       document.getElementById('permit-modal').classList.remove('open');
     }
 
-    // ===== Settings, Excel & Sync =====
     function openSettingsModal() {
       document.getElementById('settings-modal').classList.add('open');
       document.getElementById('set-school-name').value = state.schoolName;
@@ -1079,7 +1093,6 @@
       showToast('تم حفظ وتحديث البيانات بنجاح');
     }
 
-    // ===== Legal Modals =====
     function openLegalModal(type) {
       const titleEl = document.getElementById('legal-modal-title');
       const bodyEl = document.getElementById('legal-modal-body');
@@ -1112,7 +1125,6 @@
       document.getElementById('legal-modal').classList.remove('open');
     }
 
-    // ===== Init =====
     window.addEventListener('DOMContentLoaded', () => {
       loadState();
       const params = new URLSearchParams(window.location.search);
