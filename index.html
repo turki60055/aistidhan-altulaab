@@ -336,68 +336,63 @@
 
           <!-- 4 Stat Cards -->
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div class="card-soft p-4 flex items-center justify-between">
-              <div class="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg border border-amber-100">
-                <i class="fa-regular fa-clock"></i>
-              </div>
-              <div class="text-left">
+            <div class="card-soft p-4 flex items-center justify-between gap-2">
+              <div>
                 <div class="text-xs font-bold text-slate-500">بانتظار الاعتماد</div>
-                <div id="stat-pending" class="text-2xl font-black text-amber-600 leading-tight mt-0.5">0</div>
+                <div id="stat-pending" class="text-2xl font-black text-amber-600 mt-1">0</div>
                 <div class="text-[10px] text-slate-400 font-semibold">طلبات جديدة</div>
               </div>
-            </div>
-
-            <div class="card-soft p-4 flex items-center justify-between">
-              <div class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-lg border border-emerald-100">
-                <i class="fa-regular fa-circle-check"></i>
+              <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg shrink-0">
+                <i class="fa-regular fa-clock"></i>
               </div>
-              <div class="text-left">
+            </div>
+            <div class="card-soft p-4 flex items-center justify-between gap-2">
+              <div>
                 <div class="text-xs font-bold text-slate-500">معتمد للخروج</div>
-                <div id="stat-approved" class="text-2xl font-black text-emerald-700 leading-tight mt-0.5">0</div>
+                <div id="stat-approved" class="text-2xl font-black text-[#1d6f5f] mt-1">0</div>
                 <div class="text-[10px] text-slate-400 font-semibold">جاهز للتسليم</div>
               </div>
-            </div>
-
-            <div class="card-soft p-4 flex items-center justify-between">
-              <div class="w-11 h-11 rounded-2xl bg-sky-50 text-sky-700 flex items-center justify-center text-lg border border-sky-100">
-                <i class="fa-solid fa-user-check"></i>
+              <div class="w-10 h-10 rounded-xl bg-emerald-50 text-[#1d6f5f] flex items-center justify-center text-lg shrink-0">
+                <i class="fa-regular fa-circle-check"></i>
               </div>
-              <div class="text-left">
+            </div>
+            <div class="card-soft p-4 flex items-center justify-between gap-2">
+              <div>
                 <div class="text-xs font-bold text-slate-500">خروج اليوم</div>
-                <div id="stat-exited" class="text-2xl font-black text-sky-700 leading-tight mt-0.5">0</div>
+                <div id="stat-exited" class="text-2xl font-black text-sky-700 mt-1">0</div>
                 <div class="text-[10px] text-slate-400 font-semibold">معتمد ومغادر</div>
               </div>
-            </div>
-
-            <div class="card-soft p-4 flex items-center justify-between">
-              <div class="w-11 h-11 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center text-lg border border-slate-200">
-                <i class="fa-solid fa-users"></i>
+              <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center text-lg shrink-0">
+                <i class="fa-solid fa-door-open"></i>
               </div>
-              <div class="text-left">
+            </div>
+            <div class="card-soft p-4 flex items-center justify-between gap-2">
+              <div>
                 <div class="text-xs font-bold text-slate-500">بيانات الطلاب</div>
-                <div id="stat-students" class="text-2xl font-black text-slate-900 leading-tight mt-0.5">0</div>
+                <div id="stat-students" class="text-2xl font-black text-slate-800 mt-1">0</div>
                 <div class="text-[10px] text-slate-400 font-semibold">مسجل بالنظام</div>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-lg shrink-0">
+                <i class="fa-solid fa-users"></i>
               </div>
             </div>
           </div>
 
           <!-- Filter & Search Bar -->
-          <div class="card-soft p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-1.5" id="filter-tabs">
-              <button type="button" onclick="setFilter('all')" data-filter="all" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-900 border border-slate-300">الكل (<span id="fc-all">0</span>)</button>
-              <button type="button" onclick="setFilter('pending')" data-filter="pending" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50">بانتظار الاعتماد (<span id="fc-pending">0</span>)</button>
-              <button type="button" onclick="setFilter('approved')" data-filter="approved" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50">معتمد (<span id="fc-approved">0</span>)</button>
-              <button type="button" onclick="setFilter('exited')" data-filter="exited" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50">تم الخروج</button>
-              <button type="button" onclick="setFilter('rejected')" data-filter="rejected" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50">مرفوض</button>
+          <div class="card-soft p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" data-filter="all" onclick="setFilter('all')" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-900 border border-slate-300">الكل (<span id="fc-all">0</span>)</button>
+              <button type="button" data-filter="pending" onclick="setFilter('pending')" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50">بانتظار الاعتماد (<span id="fc-pending">0</span>)</button>
+              <button type="button" data-filter="approved" onclick="setFilter('approved')" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50">معتمد (<span id="fc-approved">0</span>)</button>
+              <button type="button" data-filter="exited" onclick="setFilter('exited')" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50">تم الخروج</button>
+              <button type="button" data-filter="rejected" onclick="setFilter('rejected')" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50">مرفوض</button>
             </div>
-
-            <div class="flex items-center gap-2 w-full sm:w-auto">
+            <div class="flex items-center gap-2 flex-1 sm:flex-initial">
               <div class="relative flex-1 sm:w-64">
                 <i class="fa-solid fa-magnifying-glass absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                <input type="text" id="table-search" oninput="renderTable()" placeholder="بحث بالطالب، ولي الأمر، الجوال..."
-                  class="w-full pr-8 pl-3 py-1.5 border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-[#1d6f5f] focus:outline-none" />
+                <input type="text" id="table-search" oninput="renderTable()" placeholder="بحث بالطالب، ولي الأمر، الجوال..." class="w-full pr-8 pl-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold focus:ring-2 focus:ring-[#1d6f5f] focus:outline-none" />
               </div>
-              <button type="button" onclick="deleteAllRecords()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1 whitespace-nowrap">
+              <button type="button" onclick="deleteAllRecords()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold shrink-0 flex items-center gap-1 transition">
                 <i class="fa-regular fa-trash-can"></i> حذف الكل
               </button>
             </div>
@@ -406,9 +401,9 @@
           <!-- Requests Table -->
           <div class="card-soft overflow-hidden">
             <div class="overflow-x-auto">
-              <table class="w-full text-right border-collapse min-w-[820px]">
+              <table class="w-full text-right text-xs border-collapse">
                 <thead>
-                  <tr class="bg-slate-50/90 border-b border-slate-200 text-xs font-black text-slate-600">
+                  <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-black">
                     <th class="p-3.5">الطالب والصف</th>
                     <th class="p-3.5">التصريح والوقت</th>
                     <th class="p-3.5">ولي الأمر والجوال</th>
@@ -417,9 +412,98 @@
                     <th class="p-3.5 text-center">الإجراءات</th>
                   </tr>
                 </thead>
-                <tbody id="requests-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+                <tbody id="requests-tbody" class="divide-y divide-slate-100"></tbody>
               </table>
             </div>
+          </div>
+        </section>
+
+        <!-- ========== VIEW 4: STAFF ACCOUNTS (MATCHES SCREENSHOT) ========== -->
+        <section id="view-staff" class="hidden space-y-4">
+          <!-- Header Card -->
+          <div class="card-soft p-5 sm:p-6">
+            <h3 class="text-lg sm:text-xl font-black text-slate-900">إدارة حسابات الموظفين وكلمات المرور</h3>
+            <p class="text-xs sm:text-sm text-slate-500 font-semibold mt-1">يمكنك رؤية كلمات المرور، تثبيت البريد الإلكتروني لكل حساب، وإرسال بيانات الدخول مباشرة عبر Gmail.</p>
+          </div>
+
+          <!-- Gmail Integration Banner -->
+          <div class="card-soft p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-emerald-50 text-[#1d6f5f] border border-emerald-100 flex items-center justify-center text-lg shrink-0">
+                <i class="fa-regular fa-envelope"></i>
+              </div>
+              <div>
+                <div class="text-sm font-black text-slate-900">خدمة الإرسال عبر Gmail</div>
+                <div class="text-xs text-slate-500 font-semibold">اربط حساب Gmail مرة واحدة لإرسال بيانات الدخول ورسائل استعادة كلمة المرور للموظفين.</div>
+              </div>
+            </div>
+            <button type="button" onclick="toast('تم ربط حساب Gmail للإرسال بنجاح')" class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 flex items-center gap-2 shadow-sm transition">
+              <i class="fa-brands fa-google text-rose-500"></i> ربط حساب Gmail للإرسال
+            </button>
+          </div>
+
+          <!-- Main Two-Column Grid -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+            <!-- Right Column: Create New Staff Form -->
+            <div class="lg:col-span-5 card-soft p-5 space-y-4">
+              <h4 class="font-black text-sm text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-user-plus text-[#1d6f5f]"></i> إنشاء حساب موظف جديد
+              </h4>
+              <form onsubmit="addStaffAccount(event)" class="space-y-3">
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 mb-1.5">الصلاحية / الدور</label>
+                  <div class="grid grid-cols-2 gap-2">
+                    <button type="button" id="role-btn-admin" onclick="selectNewStaffRole('admin')" class="py-2 px-2 rounded-xl border-2 border-[#1d6f5f] bg-emerald-50/70 text-[#1d6f5f] text-[11px] font-bold transition">
+                      موظف إداري (اعتماد وطباعة)
+                    </button>
+                    <button type="button" id="role-btn-deputy" onclick="selectNewStaffRole('deputy')" class="py-2 px-2 rounded-xl border border-slate-300 bg-white text-slate-600 text-[11px] font-bold transition">
+                      وكيل (تسجيل وإدارة)
+                    </button>
+                  </div>
+                  <input type="hidden" id="new-staff-role" value="admin" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">الاسم الكامل للموظف</label>
+                  <input type="text" id="new-staff-name" required placeholder="مثال: أ. فهد بن ناصر الحربي"
+                    class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-[#1d6f5f] focus:outline-none" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">البريد الإلكتروني (لتثبيته وإرسال البيانات عبر Gmail)</label>
+                  <input type="email" id="new-staff-email" placeholder="example@gmail.com" dir="ltr"
+                    class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-left focus:ring-2 focus:ring-[#1d6f5f] focus:outline-none" />
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">اسم المستخدم</label>
+                    <input type="text" id="new-staff-username" required placeholder="fahad_admin" dir="ltr"
+                      class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono font-bold text-left focus:ring-2 focus:ring-[#1d6f5f] focus:outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">كلمة المرور</label>
+                    <input type="text" id="new-staff-password" required placeholder="4 أحرف فأكثر"
+                      class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold focus:ring-2 focus:ring-[#1d6f5f] focus:outline-none" />
+                  </div>
+                </div>
+
+                <button type="submit" class="w-full py-2.5 bg-[#1d6f5f] hover:bg-[#155649] text-white rounded-xl text-xs font-black shadow-md transition">
+                  إضافة الحساب ومزامنته فوراً
+                </button>
+              </form>
+            </div>
+
+            <!-- Left Column: Registered Accounts List -->
+            <div class="lg:col-span-7 card-soft p-5 space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h4 class="font-black text-sm text-slate-900">الحسابات المسجلة (<span id="staff-count">0</span>)</h4>
+                <span id="staff-school-code-badge" class="text-[11px] font-mono font-bold text-slate-400">SCH-REJ4NS</span>
+              </div>
+              <div id="staff-list" class="space-y-3"></div>
+            </div>
+
           </div>
         </section>
 
@@ -470,25 +554,6 @@
               </button>
             </div>
             <div id="reports-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center"></div>
-          </div>
-        </section>
-
-        <!-- ========== VIEW 4: STAFF ACCOUNTS ========== -->
-        <section id="view-staff" class="hidden space-y-4">
-          <div class="card-soft p-5">
-            <h3 class="text-lg font-black text-slate-900 mb-3">حسابات الموظفين</h3>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50">
-                <div class="font-black text-sm text-slate-900">الوكيل (مسؤول الاستئذان)</div>
-                <div class="text-xs text-slate-600 mt-1">الاسم: <strong id="staff-deputy-name">أ. خالد السالم</strong></div>
-                <div class="text-xs text-slate-600 mt-0.5">الرمز السري الافتراضي: <code class="bg-white border px-1.5 py-0.5 rounded font-bold">1111</code></div>
-              </div>
-              <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50">
-                <div class="font-black text-sm text-slate-900">الموظف الإداري (البوابة)</div>
-                <div class="text-xs text-slate-600 mt-1">الاسم: <strong id="staff-admin-name">الموظف الإداري</strong></div>
-                <div class="text-xs text-slate-600 mt-0.5">الرمز السري الافتراضي: <code class="bg-white border px-1.5 py-0.5 rounded font-bold">2222</code></div>
-              </div>
-            </div>
           </div>
         </section>
 
@@ -641,7 +706,11 @@
       schoolName: 'مدرسة النخبة النموذجية (تجريبي)',
       schoolCode: 'SCH-REJ4NS',
       deputyName: 'أ. خالد السالم',
-      adminName: 'الموظف الإداري',
+      adminName: 'أ. فهد الحربي',
+      staff: [
+        { id: 'st-1', name: 'أ. خالد السالم (وكيل)', role: 'deputy', username: 'wakeel', password: '1111', email: '', active: true },
+        { id: 'st-2', name: 'أ. فهد الحربي (موظف إداري)', role: 'admin', username: 'admin', password: '2222', email: '', active: true }
+      ],
       students: [
         { name: 'عبدالله محمد العتيبي', grade: 'الثالث الثانوي • شعبة أ', guardian: 'محمد سعد العتيبي', phone: '0501234567' },
         { name: 'فهد سالم القحطاني', grade: 'الثاني الثانوي • شعبة ب', guardian: 'سالم علي القحطاني', phone: '0559876543' },
@@ -703,6 +772,7 @@
       toggleSidebar(false);
       if (view === 'students') renderStudents();
       if (view === 'reports') renderReports();
+      if (view === 'staff') renderStaff();
       if (view === 'settings') {
         document.getElementById('set-school-name').value = state.schoolName;
         document.getElementById('set-school-code').value = state.schoolCode;
@@ -830,10 +900,132 @@
       document.getElementById('sidebar-school-code').textContent = state.schoolCode;
       document.getElementById('user-display-name').textContent = `${state.deputyName} (وكيل)`;
       document.getElementById('top-user-sub').textContent = `${state.deputyName} (وكيل)`;
-      document.getElementById('staff-deputy-name').textContent = state.deputyName;
-      document.getElementById('staff-admin-name').textContent = state.adminName;
       renderStats();
       renderTable();
+      if (document.getElementById('staff-list')) renderStaff();
+    }
+
+    function selectNewStaffRole(role) {
+      document.getElementById('new-staff-role').value = role;
+      const btnAdmin = document.getElementById('role-btn-admin');
+      const btnDeputy = document.getElementById('role-btn-deputy');
+      if (role === 'admin') {
+        btnAdmin.className = 'py-2 px-2 rounded-xl border-2 border-[#1d6f5f] bg-emerald-50/70 text-[#1d6f5f] text-[11px] font-bold transition';
+        btnDeputy.className = 'py-2 px-2 rounded-xl border border-slate-300 bg-white text-slate-600 text-[11px] font-bold transition';
+      } else {
+        btnDeputy.className = 'py-2 px-2 rounded-xl border-2 border-[#1d6f5f] bg-emerald-50/70 text-[#1d6f5f] text-[11px] font-bold transition';
+        btnAdmin.className = 'py-2 px-2 rounded-xl border border-slate-300 bg-white text-slate-600 text-[11px] font-bold transition';
+      }
+    }
+
+    function renderStaff() {
+      if (!state.staff || !Array.isArray(state.staff)) {
+        state.staff = [
+          { id: 'st-1', name: 'أ. خالد السالم (وكيل)', role: 'deputy', username: 'wakeel', password: '1111', email: '', active: true },
+          { id: 'st-2', name: 'أ. فهد الحربي (موظف إداري)', role: 'admin', username: 'admin', password: '2222', email: '', active: true }
+        ];
+      }
+      document.getElementById('staff-count').textContent = state.staff.length;
+      document.getElementById('staff-school-code-badge').textContent = state.schoolCode;
+      const listEl = document.getElementById('staff-list');
+      listEl.innerHTML = state.staff.map(s => `
+        <div class="p-4 rounded-2xl border ${s.active ? 'border-slate-200 bg-slate-50/60' : 'border-amber-200 bg-amber-50/40'} space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl ${s.role === 'deputy' ? 'bg-emerald-50 text-[#1d6f5f] border-emerald-100' : 'bg-slate-200/70 text-slate-700 border-slate-300'} border flex items-center justify-center text-sm shrink-0">
+                <i class="fa-solid ${s.role === 'deputy' ? 'fa-shield-halved' : 'fa-user-check'}"></i>
+              </div>
+              <div>
+                <div class="font-black text-sm text-slate-900 flex items-center gap-2">
+                  <span>${s.name}</span>
+                  ${!s.active ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">موقوف</span>' : ''}
+                </div>
+                <div class="text-[11px] text-slate-500 font-semibold">${s.role === 'deputy' ? 'وكيل مدرسة' : 'موظف إداري'} • <span dir="ltr" class="font-mono">@${s.username}</span></div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs">
+              <span class="text-slate-400 font-bold text-[10px]">كلمة المرور:</span>
+              <span id="pwd-${s.id}" data-shown="0" data-pwd="${s.password}" class="font-mono font-bold text-slate-800">••••••</span>
+              <button type="button" onclick="toggleStaffPwd('${s.id}')" class="text-slate-400 hover:text-[#1d6f5f] mr-1">
+                <i class="fa-regular fa-eye"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200/70">
+            <button type="button" onclick="copyStaffLogin('${s.username}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-[#1d6f5f] border border-emerald-200 text-[11px] font-bold flex items-center gap-1 transition">
+              <i class="fa-solid fa-link"></i> نسخ رابط الدخول
+            </button>
+            <button type="button" onclick="toast('البريد المسجل: ${s.email || 'لم يتم تحديد بريد بعد'}')" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold flex items-center gap-1 transition">
+              <i class="fa-regular fa-envelope"></i> تثبيت الإيميل
+            </button>
+            <button type="button" onclick="toast('جاري تجهيز بيانات الحساب للطباعة')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center gap-1 transition">
+              <i class="fa-solid fa-print"></i> طباعة البيانات
+            </button>
+            <button type="button" onclick="toast('يمكنك تعديل البيانات من النموذج الجانبي')" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold flex items-center gap-1 transition">
+              <i class="fa-regular fa-pen-to-square"></i> تعديل
+            </button>
+            <button type="button" onclick="toggleStaffActive('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold flex items-center gap-1 transition">
+              <i class="fa-solid fa-power-off"></i> ${s.active ? 'إيقاف' : 'تفعيل'}
+            </button>
+            <button type="button" onclick="deleteStaffAccount('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold flex items-center gap-1 transition">
+              <i class="fa-regular fa-trash-can"></i> حذف
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addStaffAccount(e) {
+      e.preventDefault();
+      const role = document.getElementById('new-staff-role').value;
+      const name = document.getElementById('new-staff-name').value.trim();
+      const email = document.getElementById('new-staff-email').value.trim();
+      const username = document.getElementById('new-staff-username').value.trim();
+      const password = document.getElementById('new-staff-password').value.trim();
+      if (password.length < 4) { toast('كلمة المرور يجب أن تكون 4 أحرف فأكثر'); return; }
+      if (!state.staff) state.staff = [];
+      state.staff.push({ id: 'st-' + Date.now(), name, role, username, password, email, active: true });
+      saveState();
+      renderStaff();
+      e.target.reset();
+      selectNewStaffRole('admin');
+      toast('تم إضافة الحساب ومزامنته بنجاح');
+    }
+
+    function toggleStaffPwd(id) {
+      const el = document.getElementById('pwd-' + id);
+      if (!el) return;
+      const shown = el.getAttribute('data-shown') === '1';
+      el.textContent = shown ? '••••••' : el.getAttribute('data-pwd');
+      el.setAttribute('data-shown', shown ? '0' : '1');
+    }
+
+    function copyStaffLogin(username) {
+      const url = `${window.location.origin}${window.location.pathname}?school=${encodeURIComponent(state.schoolCode)}&user=${encodeURIComponent(username)}`;
+      const temp = document.createElement('textarea');
+      temp.value = url;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      toast('تم نسخ رابط الدخول للموظف');
+    }
+
+    function toggleStaffActive(id) {
+      const s = state.staff.find(x => x.id === id);
+      if (!s) return;
+      s.active = !s.active;
+      saveState();
+      renderStaff();
+      toast(s.active ? 'تم تفعيل الحساب' : 'تم إيقاف الحساب');
+    }
+
+    function deleteStaffAccount(id) {
+      state.staff = state.staff.filter(x => x.id !== id);
+      saveState();
+      renderStaff();
+      toast('تم حذف الحساب نهائياً');
     }
 
     function openRequestModal() {
